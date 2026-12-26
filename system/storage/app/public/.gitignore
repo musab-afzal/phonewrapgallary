@@ -1,0 +1,4 @@
+*
+!.gitignore
+# Keep the install lock: without it the setup wizard (which can wipe the DB) is reachable
+!installed

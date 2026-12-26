@@ -1,0 +1,61 @@
+# Numerous always-ignore extensions
+*.txt
+*.log
+*.zip
+*.rar
+*.diff
+*.err
+*.orig
+*.rej
+*.swo
+*.swp
+*.vi
+*~
+
+# Folders to ignore
+/node_modules/
+/dist/node_modules/
+/pages/layouts/
+
+# OS or Editor folders
+._*
+.cache
+.DS_Store
+.idea
+.vscode
+.project
+.settings
+.tmproj
+*.esproj
+*.sublime-project
+*.sublime-workspace
+nbproject
+Thumbs.db
+
+# Komodo
+.komodotools
+*.komodoproject
+
+# ---------------------------------------------------------------
+# Added before the first push
+# ---------------------------------------------------------------
+# Needed .txt files (the *.txt rule above would drop them)
+!robots.txt
+!system/version.txt
+
+# OpenSSL random-seed leftovers
+.rnd
+
+# User uploads: never commit customers' files; keep only default placeholders
+/images/avatar/*
+!/images/avatar/no_avatar.png
+/images/brands/*
+!/images/brands/no-image.png
+/images/products/*
+!/images/products/no-image.png
+/images/leaves/*
+!/images/leaves/no-image.png
+/images/record_book/
+/images/dispatch_proofs/
+/system/public/images/avatar/*
+!/system/public/images/avatar/no_avatar.png
