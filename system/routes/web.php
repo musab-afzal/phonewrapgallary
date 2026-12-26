@@ -101,7 +101,7 @@ if ($installed === false) {
 // Protected: only works as /clear-cache?token=<CACHE_CLEAR_TOKEN from .env>.
 // If CACHE_CLEAR_TOKEN is empty, the page is disabled entirely.
 Route::get('/clear-cache', function (\Illuminate\Http\Request $request) {
-    $secret = (string) env('CACHE_CLEAR_TOKEN', '');
+    $secret = (string) config('app.cache_clear_token', '');
     if ($secret === '' || ! hash_equals($secret, (string) $request->query('token', ''))) {
         abort(404);
     }

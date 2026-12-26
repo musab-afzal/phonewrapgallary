@@ -70,6 +70,14 @@ return [
     'timezone' => env('APP_TIMEZONE', 'UTC'),
 
     /*
+    | Read these through config(), never env(): once `config:cache` has run
+    | (this app runs it itself when settings are saved), env() returns null
+    | everywhere outside the config files.
+    */
+    'cache_clear_token' => env('CACHE_CLEAR_TOKEN', ''),
+    'dump_path' => env('DUMP_PATH', 'mysqldump'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

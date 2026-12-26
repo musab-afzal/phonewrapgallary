@@ -8,14 +8,25 @@ use Tests\TestCase;
 class ExampleTest extends TestCase
 {
     /**
-     * A basic test example.
+     * Guests opening the site are sent to the login page.
      *
      * @return void
      */
-    public function testBasicTest()
+    public function testGuestIsRedirectedToLogin()
     {
-        $response = $this->get('/');
+        $this->get('/')->assertRedirect('/login');
+    }
 
-        $response->assertStatus(200);
+    /**
+     * The cache-clear page must not be usable without the secret token.
+     *
+     * @return void
+     */
+    public function testClearCacheRequiresToken()
+    {
+        config(['app.cache_clear_token' => 'test-secret']);
+
+        $this->get('/clear-cache')->assertNotFound();
+        $this->get('/clear-cache?token=wrong')->assertNotFound();
     }
 }

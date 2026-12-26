@@ -7,14 +7,19 @@
 /public/hot
 /public/storage
 /storage/*.key
-/storage/framework/sessions
+# storage/framework/sessions: folder kept (see its own .gitignore), session files ignored
 /vendor
 .env
 .env.backup
-composer.lock
+# composer.lock is committed on purpose: the server must install the exact tested versions
 .phpunit.result.cache
 docker-compose.override.yml
 Homestead.json
 Homestead.yaml
 npm-debug.log
 yarn-error.log
+# Any other env files (keep only the template)
+.env.*
+!.env.example
+auth.json
+/storage/app/public/backup/

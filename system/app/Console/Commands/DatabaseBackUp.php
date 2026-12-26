@@ -54,22 +54,47 @@ class DatabaseBackUp extends Command
 
     public function handle()
     {
-        foreach (glob(storage_path().'/app/public/backup/*') as $filename) {
-			$path = storage_path().'/app/public/backup/'.basename($filename);
-            @unlink($path);
-        } 
-
-        $db_pass=env('DB_PASSWORD');
-        $filename = "backup-" . Carbon::now()->format('Y-m-d') . ".sql"; 
-        if($db_pass !='') {
-            $command = "".env('DUMP_PATH')." --user=" . env('DB_USERNAME') . " --password='$db_pass'" ." --host=" . env('DB_HOST') . " " . env('DB_DATABASE') . "  > " . storage_path() . "/app/public/backup/" . $filename;
-        }else{
-            $command = "".env('DUMP_PATH')." --user=" . env('DB_USERNAME') . " --password=$db_pass" ." --host=" . env('DB_HOST') . " " . env('DB_DATABASE') . "  > " . storage_path() . "/app/public/backup/" . $filename;
-
+        // Credentials come from config(), so this keeps working after `config:cache`.
+        $db  = config('database.connections.' . config('database.default'));
+        $dir = storage_path('app/public/backup');
+        if (! is_dir($dir)) {
+            mkdir($dir, 0755, true);
         }
-        $returnVar = NULL;
-        $output = NULL;
+
+        $filename = 'backup-' . Carbon::now()->format('Y-m-d') . '.sql';
+        $target   = $dir . DIRECTORY_SEPARATOR . $filename;
+        $tmp      = $target . '.part';
+
+        // Every value is shell-escaped: a password containing ' ; $ etc. can no longer break the command.
+        $command = sprintf(
+            '%s --user=%s --password=%s --host=%s --port=%s %s > %s',
+            escapeshellarg(config('app.dump_path', 'mysqldump')),
+            escapeshellarg((string) $db['username']),
+            escapeshellarg((string) $db['password']),
+            escapeshellarg((string) $db['host']),
+            escapeshellarg((string) ($db['port'] ?? 3306)),
+            escapeshellarg((string) $db['database']),
+            escapeshellarg($tmp)
+        );
+
+        $output = null;
+        $returnVar = null;
         exec($command, $output, $returnVar);
+
+        if ($returnVar !== 0 || ! is_file($tmp) || filesize($tmp) === 0) {
+            @unlink($tmp);
+            $this->error('Database backup failed (mysqldump exit code ' . var_export($returnVar, true) . '). Previous backup kept.');
+            return 1;
+        }
+
+        // Only now that the new dump succeeded, replace the old backups.
+        foreach (glob($dir . DIRECTORY_SEPARATOR . '*.sql') as $old) {
+            @unlink($old);
+        }
+        rename($tmp, $target);
+
+        $this->info('Backup written: ' . $filename);
+        return 0;
     }
 
 }

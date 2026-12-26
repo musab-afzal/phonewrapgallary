@@ -29,7 +29,8 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
        
-        $schedule->command('database:backup');
+        // Without a frequency Laravel runs this EVERY MINUTE once cron is enabled.
+        $schedule->command('database:backup')->dailyAt('02:00')->withoutOverlapping();
 
     }
 
