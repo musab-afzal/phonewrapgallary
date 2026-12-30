@@ -182,7 +182,7 @@ class DashboardController extends Controller
             ->orderBy('date', 'asc')
             ->get([
                 DB::raw(DB::raw("DATE_FORMAT(date,'%Y-%m-%d') as date")),
-                DB::raw('SUM(GrandTotal) AS count'),
+                DB::raw('SUM(GrandTotal - COALESCE(returned_amount, 0)) AS count'),
             ])
             ->pluck('count', 'date');
 
@@ -422,7 +422,7 @@ class DashboardController extends Controller
                 return $query->whereIn('warehouse_id', $array_warehouses_id);
             }
         })
-        ->get(DB::raw('SUM(GrandTotal)  As sum'))
+        ->get(DB::raw('SUM(GrandTotal - COALESCE(returned_amount, 0))  As sum'))
         ->first()->sum;
 
         $data['today_sales'] = number_format($data['today_sales'], 2, '.', ',');

@@ -37,6 +37,18 @@
             </router-link>
           </li>
           <li
+            v-if="isFeatureEnabled('ledger') && currentUserPermissions && currentUserPermissions.includes('ledger_view')"
+            @mouseenter="toggleSubMenu"
+            :class="{ active: selectedParentMenu == 'ledger' }"
+            class="nav-item"
+            data-item="ledger"
+          >
+            <router-link tag="a" class="nav-item-hold" to="/app/ledger">
+              <i class="nav-icon i-Address-Book"></i>
+              <span class="nav-text">{{ $t('Ledger') }}</span>
+            </router-link>
+          </li>
+          <li
             v-if="isFeatureEnabled('manual_order_dispatch') && currentUserPermissions && currentUserPermissions.includes('manual_orders_view')"
             @mouseenter="toggleSubMenu"
             :class="{ active: selectedParentMenu == 'manual-orders' }"
@@ -256,6 +268,7 @@
           <li
             v-show="currentUserPermissions && 
                      (currentUserPermissions.includes('Reports_payments_Sales') 
+                     || currentUserPermissions.includes('daily_report')
                      || currentUserPermissions.includes('Reports_payments_Purchases')
                      || currentUserPermissions.includes('Reports_payments_Sale_Returns')
                      || currentUserPermissions.includes('Reports_payments_purchase_Return')
@@ -816,6 +829,15 @@
           data-parent="reports"
           :class="{ 'd-block': selectedParentMenu == 'reports' }"
         >
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('daily_report')"
+          >
+            <router-link tag="a" class to="/app/reports/daily_report">
+              <i class="nav-icon i-Calendar-4"></i>
+              <span class="item-name">{{$t('Daily_Report')}}</span>
+            </router-link>
+          </li>
           <li
             v-if="currentUserPermissions &&
              (currentUserPermissions.includes('Reports_payments_Purchases') 

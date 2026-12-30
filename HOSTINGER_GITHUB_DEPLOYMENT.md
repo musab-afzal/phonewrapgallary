@@ -25,7 +25,7 @@ public_html/                 <- repository root = document root
 ├── assets_setup/ import/ audio/
 └── system/                  <- Laravel app — NEVER reachable over HTTP (403)
     ├── .env                 <- you create this on the server (not in git)
-    ├── vendor/              <- created by `composer install` on the server (not in git)
+    ├── vendor/              <- COMMITTED to git (production build, no dev packages) - no composer on the server
     ├── app/ config/ routes/ database/ resources/
     ├── storage/             <- must be writable
     └── bootstrap/cache/     <- must be writable
@@ -41,8 +41,16 @@ public_html/                 <- repository root = document root
 ## 2. Server requirements
 
 **PHP 8.2** (hPanel → Websites → Manage → Advanced → **PHP Configuration**).
-Do not use 8.3: the locked `ezyang/htmlpurifier` version only supports PHP ≤ 8.2, so
-`composer install` refuses to run on 8.3.
+Do not use 8.3: the locked `ezyang/htmlpurifier` version only supports PHP ≤ 8.2.
+
+`system/vendor/` is committed, so the server needs **no Composer and no SSH** to run the site.
+When `composer.lock` changes, rebuild it on your computer before committing:
+
+```bash
+cd system
+composer install --no-dev --optimize-autoloader --ignore-platform-reqs --no-scripts
+rm -f bootstrap/cache/*.php && php artisan package:discover   # drop stale dev-provider caches
+```
 
 PHP extensions (all checked with `composer check-platform-reqs --lock --no-dev`); enable any that are
 off in **PHP Configuration → PHP Extensions**:
@@ -137,7 +145,7 @@ Run from `~/domains/phonewrapgallary.shop/public_html/system`:
 
 ```bash
 php -v                                   # must show 8.2.x — if not, see the note below
-composer install --no-dev --optimize-autoloader
+# (no composer install: vendor/ comes with git)
 
 # FIRST deployment only:
 php artisan key:generate                 # ONLY if .env has no APP_KEY (skip when reusing the old key)
@@ -250,8 +258,9 @@ Server:
 
 1. Commit and push to `main` from your computer.
 2. hPanel → Git → **Deploy** (or wait for auto-deploy).
-3. Over SSH: `composer install --no-dev --optimize-autoloader` (if `composer.lock` changed), check
-   `migrate:status`, back up and migrate if needed, then `config:cache`, `route:cache`, `view:cache`.
+3. If `composer.lock` changed, rebuild `system/vendor/` locally first (section 2) and commit it. On
+   the server (SSH optional): check `migrate:status`, back up and migrate if needed, then
+   `config:cache`, `route:cache`, `view:cache`.
 
 Frontend changes are built **locally**, then committed:
 
@@ -278,7 +287,6 @@ Then hPanel → Git → **Deploy**, and on the server:
 
 ```bash
 cd ~/domains/phonewrapgallary.shop/public_html/system
-composer install --no-dev --optimize-autoloader
 php artisan optimize:clear
 php artisan config:cache && php artisan route:cache && php artisan view:cache
 ```

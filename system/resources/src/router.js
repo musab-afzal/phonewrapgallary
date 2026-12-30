@@ -45,6 +45,24 @@ const routes = [
                     )
             },
             {
+                path: "/app/ledger",
+                name: "ledger_parties",
+                meta: { feature: "ledger" },
+                component: () =>
+                    import(
+                        /* webpackChunkName: "ledger_parties" */ "./views/app/pages/ledger/index"
+                    )
+            },
+            {
+                path: "/app/ledger/party/:id",
+                name: "ledger_party",
+                meta: { feature: "ledger" },
+                component: () =>
+                    import(
+                        /* webpackChunkName: "ledger_party" */ "./views/app/pages/ledger/party"
+                    )
+            },
+            {
                 path: "/app/manual-orders",
                 name: "manual_orders_list",
                 meta: { feature: "manual_order_dispatch" },
@@ -1009,6 +1027,25 @@ const routes = [
                             import(
                                 /* webpackChunkName: "payments_sales_returns" */
                                 "./views/app/pages/reports/payments/payments_sales_returns"
+                            )
+                    },
+
+                    {
+                        name: "daily_report",
+                        path: "daily_report",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "daily_report" */
+                                "./views/app/pages/reports/daily_report"
+                            )
+                    },
+                    {
+                        name: "daily_report_day",
+                        path: "daily_report/:date",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "daily_report_day" */
+                                "./views/app/pages/reports/daily_report_day"
                             )
                     },
 

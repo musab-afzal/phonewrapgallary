@@ -30,7 +30,19 @@
 
       <b-card v-if="chart && showChart" class="mb-3 page-stats__chart-card">
         <div class="d-flex align-items-center justify-content-between flex-wrap mb-2">
-          <h5 class="card-title m-0">{{ chart.title }}</h5>
+          <div>
+            <h5 class="card-title m-0">{{ chart.title }}</h5>
+            <small v-if="canDrill" class="text-muted">{{ $t('Click_Day_For_Details') }}</small>
+          </div>
+          <b-button
+            v-if="canDrill"
+            size="sm"
+            variant="outline-secondary"
+            class="ml-auto mr-2"
+            @click="openRangeReport"
+          >
+            <i class="i-Calendar-4 mr-1"></i>{{ $t('Daily_Report') }}
+          </b-button>
           <b-button-group v-if="chart.days" size="sm">
             <b-button
               v-for="d in [7, 30, 90]"
@@ -40,8 +52,8 @@
             >{{ d }}d</b-button>
           </b-button-group>
         </div>
-        <div class="page-stats__chart">
-          <v-chart :options="chartOptions" :autoresize="true"></v-chart>
+        <div class="page-stats__chart" :class="{ 'page-stats__chart--drill': canDrill }" @click="onChartAreaClick">
+          <v-chart ref="chart" :options="chartOptions" :autoresize="true"></v-chart>
         </div>
       </b-card>
     </template>
@@ -75,7 +87,16 @@ export default {
     };
   },
   computed: {
-    ...mapGetters(["currentUser"]),
+    ...mapGetters(["currentUser", "currentUserPermissions"]),
+    // day charts can be opened day by day when the user may see the daily report
+    canDrill() {
+      return !!(
+        this.chart &&
+        this.chart.days &&
+        this.currentUserPermissions &&
+        this.currentUserPermissions.includes("daily_report")
+      );
+    },
     cardCols() {
       // 6 cards -> 2 per row on lg; 4 cards -> 3 per row; fewer -> 4 per row
       const n = this.cards.length;
@@ -156,6 +177,27 @@ export default {
           this.loading = false;
         });
     },
+    // A click anywhere above a day (not only exactly on its bar) opens that day.
+    onChartAreaClick(event) {
+      if (!this.canDrill || !this.$refs.chart || !this.$refs.chart.chart) return;
+      const chart = this.$refs.chart.chart;
+      const rect = this.$refs.chart.$el.getBoundingClientRect();
+      const point = [event.clientX - rect.left, event.clientY - rect.top];
+      if (!chart.containPixel("grid", point)) return;
+
+      const index = chart.convertFromPixel({ xAxisIndex: 0 }, point)[0];
+      const date = this.chart.labels[index];
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date || "")) {
+        this.$router.push({ name: "daily_report_day", params: { date }, query: { section: this.module } });
+      }
+    },
+    openRangeReport() {
+      const labels = (this.chart && this.chart.labels) || [];
+      this.$router.push({
+        name: "daily_report",
+        query: labels.length ? { from: labels[0], to: labels[labels.length - 1] } : {}
+      });
+    },
     setDays(d) {
       if (this.days === d) return;
       this.days = d;
@@ -223,6 +265,9 @@ export default {
 }
 .page-stats__chart {
   height: 260px;
+}
+.page-stats__chart--drill {
+  cursor: pointer;
 }
 .page-stats__chart .echarts {
   width: 100%;

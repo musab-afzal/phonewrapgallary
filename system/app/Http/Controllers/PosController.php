@@ -65,14 +65,29 @@ class PosController extends BaseController
             $order->save();
 
             $data = $request['details'];
+            $custom_product_id = null;
             foreach ($data as $key => $value) {
 
-                $unit = Unit::where('id', $value['sale_unit_id'])
-                    ->first();
+                // Custom item typed in at the POS (name + amount, not in the product list):
+                // it is saved against a hidden service product and never touches stock.
+                $custom_name = null;
+                if (!empty($value['is_custom'])) {
+                    if (!$custom_product_id) {
+                        $custom_product_id = \App\utils\CatalogDefaults::customItemProduct()->id;
+                    }
+                    $custom_name = mb_substr(trim((string) $value['name']), 0, 190) ?: 'Custom Item';
+                    $value['product_id'] = $custom_product_id;
+                    $value['product_variant_id'] = null;
+                    $value['sale_unit_id'] = null;
+                    $value['imei_number'] = null;
+                }
+
+                $unit = $value['sale_unit_id'] ? Unit::where('id', $value['sale_unit_id'])->first() : null;
                 $orderDetails[] = [
                     'date' => Carbon::now(),
                     'sale_id' => $order->id,
-                    'sale_unit_id' =>  $value['sale_unit_id'],
+                    'sale_unit_id' =>  $value['sale_unit_id'] ?: null,
+                    'custom_name' => $custom_name,
                     'quantity' => $value['quantity'],
                     'product_id' => $value['product_id'],
                     'product_variant_id' => $value['product_variant_id'],

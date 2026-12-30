@@ -45,7 +45,7 @@
         </a>
       </div>
 
-      <script src="/js/login.min.js?v=4.0.6"></script>
+      <script src="/js/login.min.js?v={{ @filemtime(public_path('js/login.min.js')) ?: '4.0.6' }}"></script>
   </body>
 </html>
 

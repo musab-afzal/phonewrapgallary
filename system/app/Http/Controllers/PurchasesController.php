@@ -696,10 +696,12 @@ class PurchasesController extends BaseController
 
                 $data['code'] = $productsVariants->code;
                 $data['name'] = '['.$productsVariants->name . ']' . $detail['product']['name'];
+                $data['category'] = $detail['product']['category'] ? $detail['product']['category']->name : '';
            
             } else {
                 $data['code'] = $detail['product']['code'];
                 $data['name'] = $detail['product']['name'];
+                $data['category'] = $detail['product']['category'] ? $detail['product']['category']->name : '';
             }
             
             $data['quantity'] = $detail->quantity;
@@ -836,9 +838,11 @@ class PurchasesController extends BaseController
 
                 $data['code'] = $productsVariants->code;
                 $data['name'] = '['.$productsVariants->name . ']' . $detail['product']['name'];
+                $data['category'] = $detail['product']['category'] ? $detail['product']['category']->name : '';
             } else {
                 $data['code'] = $detail['product']['code'];
                 $data['name'] = $detail['product']['name'];
+                $data['category'] = $detail['product']['category'] ? $detail['product']['category']->name : '';
             }
 
                 $data['detail_id'] = $detail_id += 1;
@@ -1010,6 +1014,7 @@ class PurchasesController extends BaseController
 
                     $data['code'] = $productsVariants->code;
                     $data['name'] = '['.$productsVariants->name . ']' . $detail['product']['name'];
+                    $data['category'] = $detail['product']['category'] ? $detail['product']['category']->name : '';
                     $data['product_variant_id'] = $detail->product_variant_id;                
 
                     if ($unit && $unit->operator == '/') {
@@ -1030,6 +1035,7 @@ class PurchasesController extends BaseController
 
                     $data['code'] = $detail['product']['code'];
                     $data['name'] = $detail['product']['name'];
+                    $data['category'] = $detail['product']['category'] ? $detail['product']['category']->name : '';
                 
 
                     if ($unit && $unit->operator == '/') {
@@ -1155,6 +1161,7 @@ class PurchasesController extends BaseController
 
                 $item_product ? $data['del'] = 0 : $data['del'] = 1;
                 $data['name'] = '['.$productsVariants->name . ']' . $detail['product']['name'];
+                $data['category'] = $detail['product']['category'] ? $detail['product']['category']->name : '';
                 $data['code'] = $productsVariants->code;
 
                 $data['product_variant_id'] = $detail->product_variant_id;                
@@ -1176,6 +1183,7 @@ class PurchasesController extends BaseController
                 $data['product_variant_id'] = null;
                 $data['code'] = $detail['product']['code'];
                 $data['name'] = $detail['product']['name'];
+                $data['category'] = $detail['product']['category'] ? $detail['product']['category']->name : '';
                 
 
                 if ($unit && $unit->operator == '/') {

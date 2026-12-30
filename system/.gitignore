@@ -8,7 +8,9 @@
 /public/storage
 /storage/*.key
 # storage/framework/sessions: folder kept (see its own .gitignore), session files ignored
-/vendor
+# /vendor is COMMITTED on purpose (production build, no dev packages) so a Hostinger
+# `git pull` works without SSH/composer. Rebuild with:
+#   composer install --no-dev --optimize-autoloader --ignore-platform-reqs
 .env
 .env.backup
 # composer.lock is committed on purpose: the server must install the exact tested versions

@@ -124,13 +124,35 @@ class SettingsController extends Controller
      public function get_pos_Settings(Request $request)
      {
          $this->authorizeForUser($request->user('api'), 'pos_settings', Setting::class);
- 
+
          $PosSetting = PosSetting::where('deleted_at', '=', null)->first();
 
+         // a shop that never saved POS settings still gets a usable record
+         if (!$PosSetting) {
+             $PosSetting = PosSetting::create([
+                 'note_customer' => 'Thank You For Shopping With Us . Please Come Again',
+                 'show_note' => 1,
+                 'show_barcode' => 1,
+                 'show_discount' => 1,
+                 'show_customer' => 1,
+                 'show_email' => 1,
+                 'show_phone' => 1,
+                 'show_address' => 1,
+                 'show_Warehouse' => 1,
+                 'is_printable' => 1,
+             ]);
+             $PosSetting = PosSetting::find($PosSetting->id);
+         }
+
+         $helpers = new \App\utils\helpers();
+
          return response()->json([
-             'pos_settings' => $PosSetting
+             'pos_settings' => $PosSetting,
+             // company details: used as the default text of the invoice and for the live preview
+             'setting' => Setting::where('deleted_at', '=', null)->first(),
+             'symbol' => $helpers->Get_Currency_Code(),
             ], 200);
-    
+
     }
 
 
@@ -141,31 +163,74 @@ class SettingsController extends Controller
         $this->authorizeForUser($request->user('api'), 'pos_settings', Setting::class);
 
         request()->validate([
-            'note_customer' => 'required',
+            'note_customer' => 'nullable|string',
+            'printer_type' => 'nullable|in:thermal,standard',
+            'paper_size' => 'nullable|in:58mm,80mm,A4,A5',
+            'font_size' => 'nullable|in:small,normal,large',
+            'invoice_title' => 'nullable|string|max:191',
+            'invoice_company_name' => 'nullable|string|max:191',
+            'invoice_phone' => 'nullable|string|max:191',
+            'invoice_email' => 'nullable|string|max:191',
+            'invoice_address' => 'nullable|string|max:500',
+            'invoice_header' => 'nullable|string|max:1000',
+            'invoice_terms' => 'nullable|string|max:2000',
         ]);
 
-        if($request['is_printable'] == '1' || $request['is_printable'] == 'true'){
-            $is_printable = 1;
-        }else{
-            $is_printable = 0;
+        $flag = function ($key, $default = 0) use ($request) {
+            if (!$request->has($key)) {
+                return $default;
+            }
+            return filter_var($request[$key], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+        };
+
+        $current = PosSetting::whereId($id)->firstOrFail();
+
+        // paper size must belong to the chosen printer type
+        $printer_type = $request->input('printer_type', $current->printer_type ?: 'thermal');
+        $paper_size = $request->input('paper_size', $current->paper_size ?: '80mm');
+        if ($printer_type == 'thermal' && !in_array($paper_size, ['58mm', '80mm'])) {
+            $paper_size = '80mm';
+        }
+        if ($printer_type == 'standard' && !in_array($paper_size, ['A4', 'A5'])) {
+            $paper_size = 'A4';
         }
 
-        PosSetting::whereId($id)->update([
-            'note_customer'  => $request['note_customer'],
-            'show_note'      => $request['show_note'],
-            'show_barcode'   => $request['show_barcode'],
-            'show_discount'  => $request['show_discount'],
-            'show_customer'  => $request['show_customer'],
-            'show_email'     => $request['show_email'],
-            'show_phone'     => $request['show_phone'],
-            'show_address'   => $request['show_address'],
-            'is_printable'   => $is_printable,
+        $current->update([
+            'note_customer'  => (string) $request['note_customer'],
+            'show_note'      => $flag('show_note', $current->show_note),
+            'show_barcode'   => $flag('show_barcode', $current->show_barcode),
+            'show_discount'  => $flag('show_discount', $current->show_discount),
+            'show_customer'  => $flag('show_customer', $current->show_customer),
+            'show_Warehouse' => $flag('show_Warehouse', $current->show_Warehouse),
+            'show_email'     => $flag('show_email', $current->show_email),
+            'show_phone'     => $flag('show_phone', $current->show_phone),
+            'show_address'   => $flag('show_address', $current->show_address),
+            'is_printable'   => $flag('is_printable', $current->is_printable),
+
+            // invoice editor
+            'printer_type'   => $printer_type,
+            'paper_size'     => $paper_size,
+            'font_size'      => $request->input('font_size', $current->font_size ?: 'normal'),
+            'invoice_title'        => $request->input('invoice_title'),
+            'invoice_company_name' => $request->input('invoice_company_name'),
+            'invoice_phone'        => $request->input('invoice_phone'),
+            'invoice_email'        => $request->input('invoice_email'),
+            'invoice_address'      => $request->input('invoice_address'),
+            'invoice_header'       => $request->input('invoice_header'),
+            'invoice_terms'        => $request->input('invoice_terms'),
+            'show_logo'         => $flag('show_logo', $current->show_logo),
+            'show_company_name' => $flag('show_company_name', $current->show_company_name),
+            'show_invoice_no'   => $flag('show_invoice_no', $current->show_invoice_no),
+            'show_date'         => $flag('show_date', $current->show_date),
+            'show_cashier'      => $flag('show_cashier', $current->show_cashier),
+            'show_payments'     => $flag('show_payments', $current->show_payments),
+            'show_item_code'    => $flag('show_item_code', $current->show_item_code),
         ]);
 
         return response()->json(['success' => true]);
 
     }
-    
+
 
     //-------------- Get All Settings ---------------\\
 

@@ -139,8 +139,8 @@
                         <span class="purchase-product-main">
                           <span class="purchase-product-name" v-html="highlightMatch(product_fil.name)"></span>
                           <span class="purchase-product-code">
-                            <span>Code</span>
-                            <strong v-html="highlightMatch(product_fil.code)"></strong>
+                            <span>{{$t('Categorie')}}</span>
+                            <strong>{{product_fil.category || '-'}}</strong>
                           </span>
                         </span>
                         <span class="purchase-product-meta">
@@ -159,6 +159,139 @@
                         Load more products
                       </button>
                     </div>
+                  </div>
+                </b-col>
+
+                <!-- Bulk picker: tick many products and add them to the purchase in one go -->
+                <b-col md="12" class="mb-5" v-if="purchase.warehouse_id">
+                  <div class="purchase-picker">
+                    <div class="purchase-picker__bar">
+                      <div class="purchase-picker__title">
+                        <h6 class="m-0">{{$t('Bulk_Select_Products')}}</h6>
+                        <small class="text-muted">{{$t('Bulk_Select_Products_Hint')}}</small>
+                      </div>
+                      <input
+                        type="search"
+                        class="form-control purchase-picker__search"
+                        v-model="picker.search"
+                        @input="onPickerSearch"
+                        :placeholder="$t('Search_this_table')"
+                      >
+                      <select class="form-control purchase-picker__category" v-model="picker.category_id" @change="reloadPicker">
+                        <option value="">{{$t('All_Category')}}</option>
+                        <option v-for="category in picker.categories" :key="category.id" :value="category.id">{{category.name}}</option>
+                      </select>
+                      <b-button
+                        variant="primary"
+                        :disabled="pickerSelectedCount === 0"
+                        @click="addPickerSelection"
+                      >
+                        <i class="i-Add mr-1"></i>
+                        {{$t('Add_Selected_To_Purchase')}} ({{pickerSelectedCount}})
+                      </b-button>
+                    </div>
+
+                    <b-row>
+                      <b-col lg="6" md="12" v-for="table in pickerTables" :key="table.state" class="mb-3">
+                        <div class="purchase-picker__table" :class="'purchase-picker__table--' + table.state">
+                          <div class="purchase-picker__head">
+                            <div>
+                              <strong>{{table.title}}</strong>
+                              <span class="badge badge-pill ml-1" :class="table.badge">{{picker[table.state].total}}</span>
+                            </div>
+                            <small class="text-muted">{{table.hint}}</small>
+                          </div>
+                          <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                              <thead>
+                                <tr>
+                                  <th class="purchase-picker__check">
+                                    <input
+                                      type="checkbox"
+                                      :checked="isPickerPageSelected(table.state)"
+                                      :disabled="!selectablePickerRows(table.state).length"
+                                      @change="togglePickerPage(table.state, $event.target.checked)"
+                                      :aria-label="$t('Select_All')"
+                                    >
+                                  </th>
+                                  <th>{{$t('ProductName')}}</th>
+                                  <th>{{$t('Categorie')}}</th>
+                                  <th class="text-right">{{$t('Current_stock')}}</th>
+                                  <th class="text-right">{{$t('Cost')}}</th>
+                                  <th class="purchase-picker__qty">{{$t('Qty')}}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <tr v-if="picker[table.state].loading">
+                                  <td colspan="6" class="text-center text-muted py-3">{{$t('Loading')}}...</td>
+                                </tr>
+                                <tr v-else-if="!picker[table.state].rows.length">
+                                  <td colspan="6" class="text-center text-muted py-3">{{table.empty}}</td>
+                                </tr>
+                                <tr
+                                  v-else
+                                  v-for="row in picker[table.state].rows"
+                                  :key="row.key"
+                                  :class="{'is-picked': !!picker.selected[row.key], 'is-added': isInOrder(row)}"
+                                  @click="togglePick(row)"
+                                >
+                                  <td class="purchase-picker__check">
+                                    <input
+                                      type="checkbox"
+                                      :checked="!!picker.selected[row.key]"
+                                      :disabled="isInOrder(row)"
+                                      @click.stop
+                                      @change="togglePick(row)"
+                                    >
+                                  </td>
+                                  <td>
+                                    {{row.name}}
+                                    <small v-if="isInOrder(row)" class="d-block text-success">{{$t('Already_In_Purchase')}}</small>
+                                  </td>
+                                  <td class="text-muted">{{row.category}}</td>
+                                  <td class="text-right">{{row.stock}} {{row.unitPurchase}}</td>
+                                  <td class="text-right">{{formatNumber(row.Unit_cost || 0, 2)}}</td>
+                                  <td class="purchase-picker__qty">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="any"
+                                      class="form-control form-control-sm"
+                                      :value="picker.qty[row.key] === undefined ? 1 : picker.qty[row.key]"
+                                      :disabled="isInOrder(row)"
+                                      @click.stop
+                                      @input="setPickerQty(row, $event.target.value)"
+                                      :aria-label="$t('Qty')"
+                                    >
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                          <div class="purchase-picker__foot">
+                            <b-button
+                              size="sm"
+                              variant="outline-secondary"
+                              :disabled="picker[table.state].page <= 1 || picker[table.state].loading"
+                              @click="loadPicker(table.state, picker[table.state].page - 1)"
+                            >&laquo;</b-button>
+                            <span>{{picker[table.state].page}} / {{picker[table.state].last_page}}</span>
+                            <b-button
+                              size="sm"
+                              variant="outline-secondary"
+                              :disabled="picker[table.state].page >= picker[table.state].last_page || picker[table.state].loading"
+                              @click="loadPicker(table.state, picker[table.state].page + 1)"
+                            >&raquo;</b-button>
+                            <select class="form-control form-control-sm purchase-picker__per-page" v-model.number="picker.perPage" @change="reloadPicker">
+                              <option :value="10">10</option>
+                              <option :value="25">25</option>
+                              <option :value="50">50</option>
+                              <option :value="100">100</option>
+                            </select>
+                          </div>
+                        </div>
+                      </b-col>
+                    </b-row>
                   </div>
                 </b-col>
 
@@ -189,7 +322,7 @@
                         <tr v-for="detail in details">
                           <td>{{detail.detail_id}}</td>
                           <td>
-                            <span>{{detail.code}}</span>
+                            <span class="text-muted">{{detail.category || $t('Categorie')}}</span>
                             <br>
                             <span class="badge badge-success">{{detail.name}}</span>
                             
@@ -566,6 +699,19 @@ export default {
         has_more: false
       },
 
+      // bulk picker: two tables (still in stock / new with no stock yet)
+      picker: {
+        search: "",
+        category_id: "",
+        categories: [],
+        perPage: 10,
+        timer: null,
+        selected: {},
+        qty: {},
+        in_stock: { rows: [], page: 1, last_page: 1, total: 0, loading: false },
+        no_stock: { rows: [], page: 1, last_page: 1, total: 0, loading: false }
+      },
+
       isLoading: true,
       SubmitProcessing:false,
       Submit_Processing_detail:false,
@@ -627,7 +773,30 @@ export default {
     };
   },
   computed: {
-    ...mapGetters(["currentUserPermissions","currentUser"])
+    ...mapGetters(["currentUserPermissions","currentUser"]),
+
+    pickerSelectedCount() {
+      return Object.keys(this.picker.selected).length;
+    },
+
+    pickerTables() {
+      return [
+        {
+          state: "in_stock",
+          title: this.$t("Products_In_Stock"),
+          hint: this.$t("Products_In_Stock_Hint"),
+          empty: this.$t("No_Products_In_Stock"),
+          badge: "badge-success"
+        },
+        {
+          state: "no_stock",
+          title: this.$t("New_Products_No_Stock"),
+          hint: this.$t("New_Products_No_Stock_Hint"),
+          empty: this.$t("No_New_Products"),
+          badge: "badge-warning"
+        }
+      ];
+    }
   },
 
   methods: {
@@ -975,8 +1144,10 @@ export default {
         total: 0,
         has_more: false
       };
+      this.resetPicker();
       if (value) {
         this.Get_Products_By_Warehouse(value);
+        this.$nextTick(() => this.reloadPicker());
       }
     },
 
@@ -1282,6 +1453,7 @@ export default {
         this.product.discount_Method = "2";
         this.product.product_id = response.data.id;
         this.product.name = response.data.name;
+        this.product.category = response.data.category;
         this.product.Net_cost = response.data.Net_cost;
         this.product.Unit_cost = response.data.Unit_cost;
         this.product.taxe = response.data.tax_cost;
@@ -1297,6 +1469,166 @@ export default {
       });
     },
 
+    //--------------------------------- Bulk picker ------------------------\\
+
+    resetPicker() {
+      this.picker.selected = {};
+      this.picker.qty = {};
+      ["in_stock", "no_stock"].forEach(state => {
+        this.picker[state].rows = [];
+        this.picker[state].page = 1;
+        this.picker[state].last_page = 1;
+        this.picker[state].total = 0;
+      });
+    },
+
+    reloadPicker() {
+      this.loadPicker("in_stock", 1);
+      this.loadPicker("no_stock", 1);
+    },
+
+    onPickerSearch() {
+      clearTimeout(this.picker.timer);
+      this.picker.timer = setTimeout(() => this.reloadPicker(), 350);
+    },
+
+    loadPicker(state, page) {
+      if (!this.purchase.warehouse_id) {
+        return;
+      }
+      const table = this.picker[state];
+      const warehouse_id = this.purchase.warehouse_id;
+      table.loading = true;
+
+      axios
+        .get("purchase_product_picker", {
+          params: {
+            warehouse_id: warehouse_id,
+            state: state,
+            page: page,
+            limit: this.picker.perPage,
+            search: this.picker.search.trim(),
+            category_id: this.picker.category_id,
+            with_categories: this.picker.categories.length ? 0 : 1
+          }
+        })
+        .then(response => {
+          // the warehouse was changed while this was loading
+          if (warehouse_id !== this.purchase.warehouse_id) {
+            return;
+          }
+          table.rows = response.data.products || [];
+          table.page = response.data.pagination.current_page;
+          table.last_page = response.data.pagination.last_page;
+          table.total = response.data.pagination.total;
+          if (response.data.categories) {
+            this.picker.categories = response.data.categories;
+          }
+        })
+        .catch(() => {
+          table.rows = [];
+        })
+        .finally(() => {
+          table.loading = false;
+        });
+    },
+
+    isInOrder(row) {
+      return this.details.some(
+        detail =>
+          detail.product_id === row.product_id &&
+          (detail.product_variant_id || null) === (row.product_variant_id || null)
+      );
+    },
+
+    selectablePickerRows(state) {
+      return this.picker[state].rows.filter(row => !this.isInOrder(row));
+    },
+
+    isPickerPageSelected(state) {
+      const rows = this.selectablePickerRows(state);
+      return rows.length > 0 && rows.every(row => !!this.picker.selected[row.key]);
+    },
+
+    togglePick(row) {
+      if (this.isInOrder(row)) {
+        return;
+      }
+      if (this.picker.selected[row.key]) {
+        this.$delete(this.picker.selected, row.key);
+      } else {
+        this.$set(this.picker.selected, row.key, row);
+      }
+    },
+
+    togglePickerPage(state, checked) {
+      this.selectablePickerRows(state).forEach(row => {
+        if (checked) {
+          this.$set(this.picker.selected, row.key, row);
+        } else {
+          this.$delete(this.picker.selected, row.key);
+        }
+      });
+    },
+
+    setPickerQty(row, value) {
+      const quantity = parseFloat(value);
+      this.$set(this.picker.qty, row.key, isNaN(quantity) ? "" : quantity);
+      // typing a quantity is a clear sign the product is wanted
+      if (quantity > 0 && !this.picker.selected[row.key] && !this.isInOrder(row)) {
+        this.$set(this.picker.selected, row.key, row);
+      }
+    },
+
+    addPickerSelection() {
+      let added = 0;
+      let next_id = this.details.length ? this.details[this.details.length - 1].detail_id + 1 : 1;
+
+      Object.keys(this.picker.selected).forEach(key => {
+        const row = this.picker.selected[key];
+        if (this.isInOrder(row)) {
+          return;
+        }
+        const typed = this.picker.qty[key];
+        const quantity = typed > 0 ? typed : 1;
+
+        this.details.push({
+          detail_id: next_id++,
+          product_id: row.product_id,
+          product_variant_id: row.product_variant_id,
+          code: row.code,
+          name: row.name,
+          category: row.category,
+          quantity: quantity,
+          stock: row.stock,
+          fix_stock: row.fix_stock,
+          discount: 0,
+          DiscountNet: 0,
+          discount_Method: "2",
+          Net_cost: row.Net_cost,
+          Unit_cost: row.Unit_cost,
+          fix_cost: row.fix_cost,
+          taxe: row.taxe,
+          tax_method: row.tax_method,
+          tax_percent: row.tax_percent,
+          unitPurchase: row.unitPurchase,
+          purchase_unit_id: row.purchase_unit_id,
+          is_imei: row.is_imei,
+          imei_number: "",
+          subtotal: 0
+        });
+        added++;
+      });
+
+      this.picker.selected = {};
+      this.picker.qty = {};
+      this.Calcul_Total();
+
+      if (added > 0) {
+        this.makeToast("success", added + " " + this.$t("Products_Added_To_Purchase"), this.$t("Success"));
+      }
+    },
+
     //---------------------------------------Get Elements Purchase ------------------------------\\
     GetElements() {
       axios
@@ -1308,6 +1640,7 @@ export default {
           if (!this.purchase.warehouse_id && defaultWarehouse) {
             this.purchase.warehouse_id = defaultWarehouse;
             this.Get_Products_By_Warehouse(this.purchase.warehouse_id);
+            this.reloadPicker();
           }
           this.isLoading = false;
         })
@@ -1327,6 +1660,83 @@ export default {
 </script>
 
 <style>
+.purchase-picker {
+  border: 1px solid #e4e7ee;
+  border-radius: 10px;
+  padding: 14px;
+  background: #fafbfd;
+}
+.purchase-picker__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.purchase-picker__title {
+  flex: 1 1 220px;
+}
+.purchase-picker__search {
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+.purchase-picker__category {
+  flex: 0 1 190px;
+}
+.purchase-picker__table {
+  height: 100%;
+  border: 1px solid #e4e7ee;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+.purchase-picker__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e4e7ee;
+}
+.purchase-picker__table--in_stock .purchase-picker__head {
+  border-top: 3px solid #4caf50;
+}
+.purchase-picker__table--no_stock .purchase-picker__head {
+  border-top: 3px solid #ffc107;
+}
+.purchase-picker__table tbody tr {
+  cursor: pointer;
+}
+.purchase-picker__table tbody tr.is-picked {
+  background: #f3ecfa;
+}
+.purchase-picker__table tbody tr.is-added {
+  cursor: default;
+  opacity: 0.6;
+}
+.purchase-picker__table th,
+.purchase-picker__table td {
+  vertical-align: middle;
+}
+.purchase-picker__check {
+  width: 34px;
+  text-align: center;
+}
+.purchase-picker__qty {
+  width: 84px;
+}
+.purchase-picker__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid #e4e7ee;
+  font-size: 13px;
+}
+.purchase-picker__per-page {
+  width: 70px;
+}
+
 .purchase-product-search {
   position: relative;
 }

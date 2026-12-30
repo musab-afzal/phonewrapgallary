@@ -239,10 +239,13 @@
                               </tr>
                               <tr v-for="(detail, index) in details" :key="index">
                                 <td>
-                                  <span class="pos-item-code">{{detail.code}}</span>
+                                  <span v-if="detail.is_custom" class="pos-item-code">{{$t('Custom_Item')}}</span>
+                                  <span v-else class="pos-item-code">{{detail.code}}</span>
                                   <br>
-                                  <span class="badge badge-success pos-item-name">{{detail.name}}</span>
-                                  <i v-if="currentUserPermissions && currentUserPermissions.includes('edit_product_sale')" 
+                                  <span class="badge pos-item-name" :class="detail.is_custom ? 'badge-info' : 'badge-success'">{{detail.name}}</span>
+                                  <i v-if="detail.is_custom"
+                                    @click="Edit_Custom_Item(detail)" class="i-Edit text-success cursor-pointer"></i>
+                                  <i v-else-if="currentUserPermissions && currentUserPermissions.includes('edit_product_sale')" 
                                     @click="Modal_Updat_Detail(detail)" class="i-Edit text-success cursor-pointer"></i>
                                 </td>
                                 <td>{{currentUser.currency}} {{formatNumber(detail.Total_price, 2)}}</td>
@@ -593,6 +596,14 @@
                       <i class="fa fa-camera mr-1"></i>
                       Scan with Camera
                     </button>
+                    <button
+                      type="button"
+                      class="btn btn-success camera-scan-btn pos-custom-item-btn"
+                      @click="New_Custom_Item"
+                    >
+                      <i class="fa fa-plus mr-1"></i>
+                      {{$t('Custom_Item')}}
+                    </button>
                   </div>
                 </b-col>
 
@@ -821,134 +832,89 @@
         </b-sidebar>
 
         <!-- Modal Show Invoice POS-->
-        <b-modal hide-footer size="sm" scrollable id="Show_invoice" :title="$t('Invoice_POS')">
-          <div id="invoice-POS">
-            <div style="max-width:400px;margin:0px auto">
-              <div class="info">
-                <div class="invoice_logo text-center mb-2">
-                  <img :src="'/images/'+invoice_pos.setting.logo" alt width="60" height="60">
-                </div>
-                <p>
-                  <span>{{$t('date')}} : {{invoice_pos.sale.date}} <br></span>
-                  <span v-show="pos_settings.show_address">{{$t('Adress')}} : {{invoice_pos.setting.CompanyAdress}} <br></span>
-                  <span v-show="pos_settings.show_email">{{$t('Email')}} : {{invoice_pos.setting.email}} <br></span>
-                  <span v-show="pos_settings.show_phone">{{$t('Phone')}} : {{invoice_pos.setting.CompanyPhone}} <br></span>
-                  <span v-show="pos_settings.show_customer">{{$t('Customer')}} : {{invoice_pos.sale.client_name}} <br></span>
-                  <span v-show="pos_settings.show_Warehouse">{{$t('warehouse')}} : {{invoice_pos.sale.warehouse_name}} <br></span>
-                </p>
-              </div>
-
-              <table class="table_data">
-                <tbody>
-                  <tr v-for="detail_invoice in invoice_pos.details">
-                    <td colspan="3">
-                      {{detail_invoice.name}}
-                       <br v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null">
-                        <span v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail_invoice.imei_number}}</span>
-                        <br>
-                        <span>{{formatNumber(detail_invoice.quantity,2)}} {{detail_invoice.unit_sale}} x {{formatNumber(detail_invoice.total/detail_invoice.quantity,2)}}</span>
-                    </td>
-                    <td
-                      style="text-align:right;vertical-align:bottom"
-                    >{{formatNumber(detail_invoice.total,2)}}</td>
-                  </tr>
-
-                  <tr style="margin-top:10px" v-show="pos_settings.show_discount">
-                    <td colspan="3" class="total">{{$t('OrderTax')}}</td>
-                    <td style="text-align:right;" class="total">{{invoice_pos.symbol}} {{formatNumber(invoice_pos.sale.taxe ,2)}} ({{formatNumber(invoice_pos.sale.tax_rate,2)}} %)</td>
-                  </tr>
-
-                  <tr style="margin-top:10px" v-show="pos_settings.show_discount">
-                    <td colspan="3" class="total">{{$t('Discount')}}</td>
-                    <td style="text-align:right;" class="total">{{invoice_pos.symbol}} {{formatNumber(invoice_pos.sale.discount ,2)}}</td>
-                  </tr>
-
-                  <tr style="margin-top:10px" v-show="pos_settings.show_discount">
-                    <td colspan="3" class="total">{{$t('Shipping')}}</td>
-                    <td style="text-align:right;" class="total">{{invoice_pos.symbol}} {{formatNumber(invoice_pos.sale.shipping ,2)}}</td>
-                  </tr>
-
-                  <tr style="margin-top:10px">
-                    <td colspan="3" class="total">{{$t('Total')}}</td>
-                    <td
-                      style="text-align:right;"
-                      class="total"
-                    >{{invoice_pos.symbol}} {{formatNumber(invoice_pos.sale.GrandTotal ,2)}}</td>
-                  </tr>
-
-                  <tr v-show="invoice_pos.sale.paid_amount < invoice_pos.sale.GrandTotal">
-                    <td colspan="3" class="total">{{$t('Paid')}}</td>
-                    <td
-                      style="text-align:right;"
-                      class="total"
-                    >{{invoice_pos.symbol}} {{formatNumber(invoice_pos.sale.paid_amount ,2)}}</td>
-                  </tr>
-
-                  <tr v-show="invoice_pos.sale.paid_amount < invoice_pos.sale.GrandTotal">
-                    <td colspan="3" class="total">{{$t('Due')}}</td>
-                    <td
-                      style="text-align:right;"
-                      class="total"
-                    >{{invoice_pos.symbol}} {{parseFloat(invoice_pos.sale.GrandTotal - invoice_pos.sale.paid_amount).toFixed(2)}}</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <table
-                class="change mt-3"
-                style=" font-size: 10px;"
-                v-show="invoice_pos.sale.paid_amount > 0"
-              >
-                <thead>
-                  <tr style="background: #eee; ">
-                    <th style="text-align: left;" colspan="1">{{$t('PayeBy')}}:</th>
-                    <th style="text-align: center;" colspan="2">{{$t('Amount')}}:</th>
-                    <th style="text-align: right;" colspan="1">{{$t('Change')}}:</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  <tr v-for="payment_pos in payments">
-                    <td style="text-align: left;" colspan="1">{{payment_pos.Reglement}}</td>
-                    <td
-                      style="text-align: center;"
-                      colspan="2"
-                    >{{formatNumber(payment_pos.montant ,2)}}</td>
-                    <td
-                      style="text-align: right;"
-                      colspan="1"
-                    >{{formatNumber(payment_pos.change ,2)}}</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <div id="legalcopy" class="ml-2">
-                <p class="legal" v-show="pos_settings.show_note">
-                  <strong>{{pos_settings.note_customer}}</strong>
-                </p>
-                <div id="bar" v-show="pos_settings.show_barcode">
-                  <barcode
-                    class="barcode"
-                    :format="barcodeFormat"
-                    :value="invoice_pos.sale.Ref"
-                    textmargin="0"
-                    fontoptions="bold"
-                    fontSize="15"
-                    height="25"
-                    width="1"
-                  ></barcode>
-                </div>
-              </div>
-            </div>
+        <b-modal
+          hide-footer
+          scrollable
+          id="Show_invoice"
+          :size="pos_settings.printer_type === 'standard' ? 'lg' : 'sm'"
+          :title="$t('Invoice_POS')"
+        >
+          <div id="pwg-invoice-holder" ref="invoice_pos_print">
+            <pos-invoice
+              :sale="invoice_pos.sale"
+              :details="invoice_pos.details"
+              :payments="payments"
+              :setting="invoice_pos.setting"
+              :options="pos_settings"
+              :symbol="invoice_pos.symbol"
+            />
           </div>
-          <button @click="print_pos()" class="btn btn-outline-primary">
-            <i class="i-Billing"></i>
-            {{$t('print')}}
-          </button>
-          <button type="button" @click="$bvModal.hide('Show_invoice')" class="btn btn-outline-secondary ml-2">
-            <i class="i-Close-Window"></i>
-            {{$t('Close')}}
-          </button>
+          <div class="mt-3">
+            <button @click="print_pos()" class="btn btn-outline-primary">
+              <i class="i-Billing"></i>
+              {{$t('print')}}
+            </button>
+            <button type="button" @click="$bvModal.hide('Show_invoice')" class="btn btn-outline-secondary ml-2">
+              <i class="i-Close-Window"></i>
+              {{$t('Close')}}
+            </button>
+          </div>
+        </b-modal>
+
+        <!-- Modal Custom Item: something that is not in the product list (name + amount) -->
+        <b-modal
+          hide-footer
+          size="md"
+          id="Custom_Item_Modal"
+          :title="custom_item.detail_id ? $t('Edit_Custom_Item') : $t('Add_Custom_Item')"
+          @shown="$refs.custom_item_name && $refs.custom_item_name.focus()"
+        >
+          <b-form @submit.prevent="Save_Custom_Item">
+            <b-form-group :label="$t('Item_Name') + ' *'">
+              <b-form-input
+                ref="custom_item_name"
+                v-model="custom_item.name"
+                maxlength="190"
+                :placeholder="$t('Custom_Item_Name_Placeholder')"
+                :state="custom_item_submitted ? !!String(custom_item.name).trim() : null"
+              ></b-form-input>
+            </b-form-group>
+            <b-row>
+              <b-col cols="7">
+                <b-form-group :label="$t('Amount') + ' *'">
+                  <b-input-group :prepend="currentUser.currency">
+                    <b-form-input
+                      v-model="custom_item.price"
+                      type="number"
+                      min="0"
+                      step="any"
+                      :state="custom_item_submitted ? Number(custom_item.price) > 0 : null"
+                    ></b-form-input>
+                  </b-input-group>
+                </b-form-group>
+              </b-col>
+              <b-col cols="5">
+                <b-form-group :label="$t('Qty')">
+                  <b-form-input
+                    v-model="custom_item.quantity"
+                    type="number"
+                    min="0"
+                    step="any"
+                    :state="custom_item_submitted ? Number(custom_item.quantity) > 0 : null"
+                  ></b-form-input>
+                </b-form-group>
+              </b-col>
+            </b-row>
+            <p class="text-muted mb-3">
+              {{$t('SubTotal')}} :
+              <strong>{{currentUser.currency}} {{formatNumber((Number(custom_item.price) || 0) * (Number(custom_item.quantity) || 0), 2)}}</strong>
+            </p>
+            <b-button variant="primary" type="submit">
+              <i class="i-Yes me-2 font-weight-bold"></i>
+              {{ custom_item.detail_id ? $t('Update') : $t('Add_To_Bill') }}
+            </b-button>
+            <b-button variant="outline-secondary" class="ml-2" @click="$bvModal.hide('Custom_Item_Modal')">{{$t('Close')}}</b-button>
+          </b-form>
         </b-modal>
 
         <!-- Modal Add Payment-->
@@ -1351,11 +1317,14 @@ import FlagIcon from "vue-flag-icon";
 import Util from "./../../../utils";
 import { loadStripe } from "@stripe/stripe-js";
 import { BarcodeFormat, BrowserCodeReader, BrowserMultiFormatReader } from "@zxing/browser";
+import PosInvoice from "./../../../components/PosInvoice.vue";
+import { printInvoice } from "./../../../utils/printDocument";
 export default {
   components: {
     vueEasyPrint,
     barcode: VueBarcode,
-    FlagIcon
+    FlagIcon,
+    "pos-invoice": PosInvoice
   },
   metaInfo: {
     title: "POS"
@@ -1437,6 +1406,9 @@ export default {
       categories: [],
       brands: [],
       pos_settings:{},
+      custom_item: { detail_id: null, name: "", price: "", quantity: 1 },
+      custom_item_submitted: false,
+      custom_item_counter: 0,
       product_currentPage: 1,
       paginated_Products: "",
       product_perPage: 8,
@@ -2390,20 +2362,89 @@ export default {
     },
     //------------------------------ Print -------------------------\\
     print_pos() {
-      var divContents = document.getElementById("invoice-POS").innerHTML;
-      var a = window.open("", "", "height=500, width=500");
-      a.document.write(
-        '<link rel="stylesheet" href="/css/pos_print.css"><html>'
-      );
-      a.document.write("<body >");
-      a.document.write(divContents);
-      a.document.write("</body></html>");
-      a.document.close();
+      const holder = this.$refs.invoice_pos_print;
+      if (!holder || !holder.firstElementChild) {
+        return;
+      }
+      // paper size and layout follow POS Settings > Invoice (thermal roll or A4/A5 sheet)
+      printInvoice(holder.firstElementChild, this.pos_settings);
+    },
 
-      setTimeout(() => {
-         a.print();
-      }, 1000);
+    //------------------------------ Custom item (not in the product list) -------------------------\\
+    New_Custom_Item() {
+      this.custom_item = { detail_id: null, name: "", price: "", quantity: 1 };
+      this.custom_item_submitted = false;
+      this.$bvModal.show("Custom_Item_Modal");
+    },
 
+    Edit_Custom_Item(detail) {
+      this.custom_item = {
+        detail_id: detail.detail_id,
+        name: detail.name,
+        price: detail.Unit_price,
+        quantity: detail.quantity
+      };
+      this.custom_item_submitted = false;
+      this.$bvModal.show("Custom_Item_Modal");
+    },
+
+    Save_Custom_Item() {
+      this.custom_item_submitted = true;
+      const name = String(this.custom_item.name || "").trim();
+      const price = parseFloat(this.custom_item.price);
+      const quantity = parseFloat(this.custom_item.quantity);
+
+      if (!name || !(price > 0) || !(quantity > 0)) {
+        return;
+      }
+
+      if (this.custom_item.detail_id) {
+        const line = this.details.find(detail => detail.detail_id === this.custom_item.detail_id);
+        if (line) {
+          line.name = name;
+          line.Unit_price = price;
+          line.Net_price = price;
+          line.Total_price = price;
+          line.fix_price = price;
+          line.quantity = quantity;
+        }
+      } else {
+        this.custom_item_counter += 1;
+        const last = this.details.length ? this.details[this.details.length - 1].detail_id : 0;
+        this.details.push({
+          detail_id: last + 1,
+          is_custom: true,
+          product_id: null,
+          product_variant_id: null,
+          // only used to tell cart lines apart; the bill shows the typed name
+          code: "CUSTOM-" + Date.now() + "-" + this.custom_item_counter,
+          name: name,
+          product_type: "is_service",
+          Unit_price: price,
+          Net_price: price,
+          Total_price: price,
+          fix_price: price,
+          taxe: 0,
+          tax_percent: 0,
+          tax_method: "1",
+          discount: 0,
+          discount_Method: "2",
+          DiscountNet: 0,
+          sale_unit_id: "",
+          unitSale: "",
+          quantity: quantity,
+          // a custom item has no stock, so nothing limits its quantity
+          current: 999999999,
+          fix_stock: 999999999,
+          subtotal: price * quantity,
+          is_imei: 0,
+          imei_number: ""
+        });
+      }
+
+      this.CaclulTotal();
+      this.$forceUpdate();
+      this.$bvModal.hide("Custom_Item_Modal");
     },
     //-------------------------------- Invoice POS ------------------------------\\
     Invoice_POS(id) {

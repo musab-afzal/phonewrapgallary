@@ -185,109 +185,129 @@
         </div>
       </b-sidebar>
 
-      <!-- Modal Show Import Products -->
+      <!-- Modal Show Import Products (Excel / CSV) -->
       <b-modal
-        ok-only
-        ok-title="Cancel"
-        size="md"
+        hide-footer
+        size="lg"
         id="importProducts"
         :title="$t('import_products')"
+        @hidden="resetImport"
       >
         <b-form @submit.prevent="Submit_import" enctype="multipart/form-data">
           <b-row>
+            <b-col md="12" class="mb-3">
+              <p class="mb-2">{{$t('Import_Products_Intro')}}</p>
+              <b-button
+                href="/import/exemples/import_products.xlsx"
+                variant="outline-success"
+                size="sm"
+                class="mr-2"
+              >
+                <i class="i-File-Excel mr-1"></i> {{ $t("Download_Excel_Sample") }}
+              </b-button>
+              <b-button
+                href="/import/exemples/import_products.csv"
+                variant="outline-info"
+                size="sm"
+              >
+                <i class="i-File-CSV mr-1"></i> {{ $t("Download_CSV_Sample") }}
+              </b-button>
+            </b-col>
+
             <!-- File -->
-            <b-col md="12" sm="12" class="mb-3">
-              <b-form-group>
-                <input type="file" @change="onFileSelected" label="Choose File">
-                <b-form-invalid-feedback
-                  id="File-feedback"
-                  class="d-block"
-                >{{$t('field_must_be_in_csv_format')}}</b-form-invalid-feedback>
+            <b-col md="12" class="mb-3">
+              <b-form-group :label="$t('Choose_Excel_File') + ' *'" :description="$t('Import_File_Types')">
+                <input
+                  type="file"
+                  ref="import_file"
+                  accept=".xlsx,.xls,.csv"
+                  @change="onFileSelected"
+                  class="form-control-file"
+                >
               </b-form-group>
             </b-col>
 
-             <b-col md="6" sm="12">
-            <b-button type="submit" variant="primary" :disabled="ImportProcessing" size="sm" block>{{ $t("submit") }}</b-button>
-              <div v-once class="typo__p" v-if="ImportProcessing">
-                <div class="spinner sm spinner-primary mt-3"></div>
-              </div>
-          </b-col>
-
-            <b-col md="6" sm="12">
-              <b-button
-                :href="'/import/exemples/import_products.csv'"
-                variant="info"
-                size="sm"
-                block
-              >{{ $t("Download_exemple") }}</b-button>
+            <b-col md="6" class="mb-3" v-if="warehouses.length > 1">
+              <b-form-group :label="$t('Opening_Stock_Warehouse')" :description="$t('Opening_Stock_Warehouse_Hint')">
+                <b-form-select v-model="import_warehouse_id">
+                  <option v-for="warehouse in warehouses" :key="warehouse.id" :value="warehouse.id">{{ warehouse.name }}</option>
+                </b-form-select>
+              </b-form-group>
             </b-col>
 
-            <b-col md="12" sm="12">
-              <table class="table table-bordered table-sm mt-4">
+            <b-col md="12" class="mb-3">
+              <label class="switch switch-primary mr-3">
+                {{$t('Update_Existing_Products')}}
+                <input type="checkbox" v-model="import_update_existing">
+                <span class="slider"></span>
+              </label>
+              <small class="d-block text-muted mt-1">{{$t('Update_Existing_Products_Hint')}}</small>
+            </b-col>
+
+            <b-col md="12" class="mb-3">
+              <b-button type="submit" variant="primary" :disabled="ImportProcessing || !import_products">
+                <span v-if="ImportProcessing" class="spinner sm spinner-white mr-2 align-middle d-inline-block"></span>
+                <i v-else class="i-Upload mr-1"></i>
+                {{ $t("Import") }}
+              </b-button>
+            </b-col>
+
+            <!-- result of the last import -->
+            <b-col md="12" v-if="import_result">
+              <b-alert show :variant="import_result.status ? 'success' : 'danger'" class="mb-2">
+                <template v-if="import_result.status">
+                  <strong>{{$t('Import_Finished')}}</strong>
+                  &mdash; {{$t('Import_New')}}: <strong>{{import_result.created}}</strong>,
+                  {{$t('Import_Updated')}}: <strong>{{import_result.updated}}</strong>,
+                  {{$t('Import_Skipped')}}: <strong>{{import_result.skipped}}</strong>
+                </template>
+                <template v-else>{{ import_result.msg }}</template>
+              </b-alert>
+              <ul v-if="import_result.errors && import_result.errors.length" class="text-danger small pl-3 mb-3">
+                <li v-for="(row_error, index) in import_result.errors" :key="index">
+                  {{$t('Row')}} {{row_error.row}}: {{row_error.message}}
+                </li>
+              </ul>
+            </b-col>
+
+            <b-col md="12">
+              <h6 class="font-weight-bold">{{$t('Import_Columns')}}</h6>
+              <table class="table table-bordered table-sm mt-2 mb-0">
                 <tbody>
                   <tr>
-                    <td>{{$t('Name_product')}}</td>
-                    <th>
-                      <span class="badge badge-outline-success">{{$t('Field_is_required')}}</span>
-                    </th>
+                    <td><code>name</code></td>
+                    <td><span class="badge badge-outline-success">{{$t('Field_is_required')}}</span></td>
+                    <td>{{$t('Import_Col_Name')}}</td>
                   </tr>
-
-                   <tr>
-                    <td>{{$t('CodeProduct')}}</td>
-                    <th>
-                      <span class="badge badge-outline-success">{{$t('Field_is_required')}}</span>
-                      {{$t('code_must_be_not_exist_already')}}
-                    </th>
-                  </tr>
-
                   <tr>
-                    <td>{{$t('Categorie')}}</td>
-                    <th>
-                      <span class="badge badge-outline-success">{{$t('Field_is_required')}}</span>
-                    </th>
+                    <td><code>code</code></td>
+                    <td><span class="badge badge-outline-info">{{$t('Field_optional')}}</span></td>
+                    <td>{{$t('Import_Col_Code')}}</td>
                   </tr>
-
                   <tr>
-                    <td>{{$t('ProductCost')}}</td>
-                    <th>
-                      <span class="badge badge-outline-success">{{$t('Field_is_required')}}</span>
-                    </th>
+                    <td><code>category</code></td>
+                    <td><span class="badge badge-outline-info">{{$t('Field_optional')}}</span></td>
+                    <td>{{$t('Import_Col_Category')}}</td>
                   </tr>
-
                   <tr>
-                    <td>{{$t('ProductPrice')}}</td>
-                    <th>
-                      <span class="badge badge-outline-success">{{$t('Field_is_required')}}</span>
-                    </th>
+                    <td><code>unit</code></td>
+                    <td><span class="badge badge-outline-info">{{$t('Field_optional')}}</span></td>
+                    <td>{{$t('Import_Col_Unit')}}</td>
                   </tr>
-
                   <tr>
-                    <td>{{$t('UnitProduct')}}</td>
-                    <th>
-                      <span class="badge badge-outline-success">{{$t('Field_is_required')}}</span>
-                      {{$t('must_be_exist')}} {{$t('Please_use_short_name_of_unit')}}
-                    </th>
+                    <td><code>cost</code>, <code>price</code></td>
+                    <td><span class="badge badge-outline-info">{{$t('Field_optional')}}</span></td>
+                    <td>{{$t('Import_Col_Prices')}}</td>
                   </tr>
-
                   <tr>
-                    <td>{{$t('Brand')}}</td>
-                    <th>
-                      <span class="badge badge-outline-info">{{$t('Field_optional')}}</span>
-                    </th>
+                    <td><code>stock</code></td>
+                    <td><span class="badge badge-outline-info">{{$t('Field_optional')}}</span></td>
+                    <td>{{$t('Import_Col_Stock')}}</td>
                   </tr>
-
                   <tr>
-                    <td>{{$t('StockAlert')}}</td>
-                    <th>
-                      <span class="badge badge-outline-info">{{$t('Field_optional')}}</span>
-                    </th>
-                  </tr>
-
-                  <tr>
-                    <td>{{$t('Note')}}</td>
-                    <th>
-                      <span class="badge badge-outline-info">{{$t('Field_optional')}}</span>
-                    </th>
+                    <td><code>brand</code>, <code>stock_alert</code>, <code>note</code></td>
+                    <td><span class="badge badge-outline-info">{{$t('Field_optional')}}</span></td>
+                    <td>{{$t('Import_Col_Other')}}</td>
                   </tr>
                 </tbody>
               </table>
@@ -325,6 +345,9 @@ export default {
       ImportProcessing:false,
       data: new FormData(),
       import_products: "",
+      import_update_existing: true,
+      import_warehouse_id: "",
+      import_result: null,
       search: "",
       totalRows: "",
       isLoading: true,
@@ -448,86 +471,91 @@ export default {
 
     //----------------------------------- Show import products -------------------------------\\
     Show_import_products() {
+      this.resetImport();
+      if (!this.import_warehouse_id && this.warehouses.length) {
+        this.import_warehouse_id = this.warehouses[0].id;
+      }
       this.$bvModal.show("importProducts");
+    },
+
+    resetImport() {
+      this.import_products = "";
+      this.import_result = null;
+      if (this.$refs.import_file) {
+        this.$refs.import_file.value = "";
+      }
     },
 
     //------------------------------ Event Import products -------------------------------\\
     onFileSelected(e) {
       this.import_products = "";
-      let file = e.target.files[0];
-      let errorFilesize;
-
-      if (file["size"] < 1048576) {
-        // 1 mega = 1,048,576 Bytes
-        errorFilesize = false;
-      } else {
-        this.makeToast(
-          "danger",
-          this.$t("file_size_must_be_less_than_1_mega"),
-          this.$t("Failed")
-        );
+      this.import_result = null;
+      const file = e.target.files[0];
+      if (!file) {
+        return;
       }
 
-      if (errorFilesize === false) {
-        this.import_products = file;
+      const extension = file.name.split(".").pop().toLowerCase();
+      if (["xlsx", "xls", "csv"].indexOf(extension) === -1) {
+        this.makeToast("danger", this.$t("Import_File_Types"), this.$t("Failed"));
+        e.target.value = "";
+        return;
       }
+
+      // 5 MB is plenty for a product sheet
+      if (file.size > 5 * 1048576) {
+        this.makeToast("danger", this.$t("Import_File_Too_Big"), this.$t("Failed"));
+        e.target.value = "";
+        return;
+      }
+
+      this.import_products = file;
     },
 
     //----------------------------------------Submit  import products-----------------\\
     Submit_import() {
-      // Start the progress bar.
+      if (!this.import_products) {
+        return;
+      }
+
       NProgress.start();
       NProgress.set(0.1);
-      var self = this;
-      self.ImportProcessing = true;
-      self.data.append("products", self.import_products);
+      this.ImportProcessing = true;
+      this.import_result = null;
+
+      const data = new FormData();
+      data.append("products", this.import_products);
+      data.append("update_existing", this.import_update_existing ? "1" : "0");
+      if (this.import_warehouse_id) {
+        data.append("warehouse_id", this.import_warehouse_id);
+      }
+
       axios
-        .post("products/import/csv", self.data)
+        .post("products/import/file", data)
         .then(response => {
-          self.ImportProcessing = false;
+          this.import_result = response.data;
           if (response.data.status === true) {
-            this.makeToast(
-              "success",
-              this.$t("Successfully_Imported"),
-              this.$t("Success")
-            );
-            Fire.$emit("Event_import");
-          } else if (response.data.status === false) {
-            this.makeToast(
-              "danger",
-              this.$t("field_must_be_in_csv_format"),
-              this.$t("Failed")
-            );
+            this.makeToast("success", this.$t("Successfully_Imported"), this.$t("Success"));
+            // the list behind the window is refreshed; the window stays open to show the result
+            this.Get_Products(this.serverParams.page);
+          } else {
+            this.makeToast("danger", response.data.msg || this.$t("InvalidData"), this.$t("Failed"));
           }
-          // Complete the animation of theprogress bar.
-          NProgress.done();
         })
         .catch(error => {
-          self.ImportProcessing = false;
-          // Complete the animation of theprogress bar.
+          const data = error.response && error.response.data;
+          this.import_result = {
+            status: false,
+            msg: (data && (data.msg || data.message)) || this.$t("InvalidData")
+          };
+          this.makeToast("danger", this.import_result.msg, this.$t("Failed"));
+        })
+        .finally(() => {
+          this.ImportProcessing = false;
           NProgress.done();
-          if (error.response && error.response.status === 422) {
-              var errors = error.response.data.errors;
-
-               this.makeToast(
-                "danger",
-                errors,
-                this.$t("Failed")
-              );
-
-              // Display validation errors to user
-            } else {
-               this.makeToast(
-              "danger",
-              this.$t("Please_follow_the_import_instructions"),
-              this.$t("Failed")
-            );
-            }
-         
         });
     },
 
-    
     //------ Toast
     makeToast(variant, msg, title) {
       this.$root.$bvToast.toast(msg, {

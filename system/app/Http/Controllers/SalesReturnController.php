@@ -201,7 +201,7 @@ class SalesReturnController extends BaseController
                     'sale_return_id' => $order->id,
                     'quantity' => $value['quantity'],
                     'price' => $value['Unit_price'],
-                    'sale_unit_id' =>  $value['sale_unit_id'],
+                    'sale_unit_id' =>  $value['sale_unit_id'] ?: null,
                     'TaxNet' => $value['tax_percent'],
                     'tax_method' => $value['tax_method'],
                     'discount' => $value['discount'],
@@ -210,6 +210,7 @@ class SalesReturnController extends BaseController
                     'product_variant_id' => $value['product_variant_id'],
                     'total' => $value['subtotal'],
                     'imei_number' => $value['imei_number'],
+                    'custom_name' => isset($value['custom_name']) ? $value['custom_name'] : null,
                 ];
 
                 if ($order->statut == "received") {
@@ -251,6 +252,9 @@ class SalesReturnController extends BaseController
             }
             SaleReturnDetails::insert($orderDetails);
         }, 10);
+
+        // the sale now shows as returned / partially returned
+        Sale::syncReturnState($request->sale_id);
 
         return response()->json(['success' => true]);
     }
@@ -297,7 +301,7 @@ class SalesReturnController extends BaseController
 
                     if($product_unit_sale_id['unitSale']){
                         $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                    }{
+                    }else{
                         $unit = NULL;
                     }
                 }
@@ -388,7 +392,7 @@ class SalesReturnController extends BaseController
                     }
 
                     $orderDetails['sale_return_id'] = $id;
-                    $orderDetails['sale_unit_id'] = $product_detail['sale_unit_id'];
+                    $orderDetails['sale_unit_id'] = $product_detail['sale_unit_id'] ?: null;
                     $orderDetails['quantity'] = $product_detail['quantity'];
                     $orderDetails['price'] = $product_detail['Unit_price'];
                     $orderDetails['TaxNet'] = $product_detail['tax_percent'];
@@ -399,6 +403,9 @@ class SalesReturnController extends BaseController
                     $orderDetails['product_variant_id'] = $product_detail['product_variant_id'];
                     $orderDetails['total'] = $product_detail['subtotal'];
                     $orderDetails['imei_number'] = $product_detail['imei_number'];
+                    if (array_key_exists('custom_name', $product_detail)) {
+                        $orderDetails['custom_name'] = $product_detail['custom_name'];
+                    }
 
                     if (!in_array($product_detail['id'], $old_products_id)) {
                         SaleReturnDetails::Create($orderDetails);
@@ -432,6 +439,8 @@ class SalesReturnController extends BaseController
 
         }, 10);
 
+        Sale::syncReturnState(SaleReturn::where('id', $id)->value('sale_id'));
+
         return response()->json(['success' => true]);
     }
 
@@ -440,6 +449,7 @@ class SalesReturnController extends BaseController
     public function destroy(Request $request, $id)
     {
         $this->authorizeForUser($request->user('api'), 'delete', SaleReturn::class);
+        $linked_sale_id = SaleReturn::where('id', $id)->value('sale_id');
 
         \DB::transaction(function () use ($id, $request) {
             $role = Auth::user()->roles()->first();
@@ -465,7 +475,7 @@ class SalesReturnController extends BaseController
 
                     if($product_unit_sale_id['unitSale']){
                         $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                    }{
+                    }else{
                         $unit = NULL;
                     }
                 }
@@ -513,6 +523,9 @@ class SalesReturnController extends BaseController
 
         }, 10);
 
+        // the sale goes back to its normal status
+        Sale::syncReturnState($linked_sale_id);
+
         return response()->json(['success' => true]);
     }
 
@@ -522,6 +535,7 @@ class SalesReturnController extends BaseController
     {
 
         $this->authorizeForUser($request->user('api'), 'delete', SaleReturn::class);
+        $linked_sale_ids = SaleReturn::whereIn('id', $request->selectedIds ?: [])->pluck('sale_id')->filter()->unique();
 
         \DB::transaction(function () use ($request) {
             $role = Auth::user()->roles()->first();
@@ -549,7 +563,7 @@ class SalesReturnController extends BaseController
                        
                        if($product_unit_sale_id['unitSale']){
                         $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                    }{
+                    }else{
                         $unit = NULL;
                     }
                    }
@@ -597,6 +611,10 @@ class SalesReturnController extends BaseController
             }
 
         }, 10);
+
+        foreach ($linked_sale_ids as $linked_sale_id) {
+            Sale::syncReturnState($linked_sale_id);
+        }
 
         return response()->json(['success' => true]);
     }
@@ -705,7 +723,7 @@ class SalesReturnController extends BaseController
 
                 if($product_unit_sale_id['unitSale']){
                     $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                }{
+                }else{
                     $unit = NULL;
                 }
 
@@ -721,8 +739,8 @@ class SalesReturnController extends BaseController
 
                
             } else {
-                $data['code'] = $detail['product']['code'];
-                $data['name'] = $detail['product']['name'];
+                $data['code'] = $detail->custom_name ? '' : $detail['product']['code'];
+                $data['name'] = $detail->custom_name ? $detail->custom_name : $detail['product']['name'];
             }
 
             $data['quantity'] = $detail->quantity;
@@ -825,7 +843,7 @@ class SalesReturnController extends BaseController
 
                 if($product_unit_sale_id['unitSale']){
                     $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                }{
+                }else{
                     $unit = NULL;
                 }
 
@@ -855,8 +873,8 @@ class SalesReturnController extends BaseController
 
                 $item_product ? $data['del'] = 0 : $data['del'] = 1;
                 $data['product_variant_id'] = null;
-                $data['code'] = $detail['product']['code'];
-                $data['name'] = $detail['product']['name'];
+                $data['code'] = $detail->custom_name ? '' : $detail['product']['code'];
+                $data['name'] = $detail->custom_name ? $detail->custom_name : $detail['product']['name'];
 
             }
 
@@ -870,6 +888,7 @@ class SalesReturnController extends BaseController
             $data['sale_unit_id'] = $unit?$unit->id:'';
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+            $data['custom_name'] = $detail->custom_name;
 
             if ($detail->discount_method == '2') {
                 $data['DiscountNet'] = $detail->discount;
@@ -946,7 +965,7 @@ class SalesReturnController extends BaseController
 
                 if($product_unit_sale_id['unitSale']){
                     $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                }{
+                }else{
                     $unit = NULL;
                 }
 
@@ -959,8 +978,8 @@ class SalesReturnController extends BaseController
                 $data['code'] = $productsVariants->code;
                 $data['name'] = '['.$productsVariants->name . ']' . $detail['product']['name'];
             } else {
-                $data['code'] = $detail['product']['code'];
-                $data['name'] = $detail['product']['name'];
+                $data['code'] = $detail->custom_name ? '' : $detail['product']['code'];
+                $data['name'] = $detail->custom_name ? $detail->custom_name : $detail['product']['name'];
             }
                 $data['detail_id'] = $detail_id += 1;
                 $data['quantity'] = number_format($detail->quantity, 2, '.', '');
@@ -1059,7 +1078,7 @@ class SalesReturnController extends BaseController
 
                 if($product_unit_sale_id['unitSale']){
                     $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                }{
+                }else{
                     $unit = NULL;
                 }
 
@@ -1090,8 +1109,8 @@ class SalesReturnController extends BaseController
 
                 $item_product ? $data['del'] = 0 : $data['del'] = 1;
                 $data['product_variant_id'] = null;
-                $data['code'] = $detail['product']['code'];
-                $data['name'] = $detail['product']['name'];
+                $data['code'] = $detail->custom_name ? '' : $detail['product']['code'];
+                $data['name'] = $detail->custom_name ? $detail->custom_name : $detail['product']['name'];
 
             }
 
@@ -1101,9 +1120,12 @@ class SalesReturnController extends BaseController
             $sell_detail = SaleDetail::where('sale_id', $sale_id)
             ->where('product_id', $detail->product_id)
             ->where('product_variant_id', $detail->product_variant_id)
+            ->when($detail->custom_name, function ($query) use ($detail) {
+                return $query->where('custom_name', $detail->custom_name);
+            })
             ->first();
 
-            $data['sale_quantity'] = $sell_detail->quantity;
+            $data['sale_quantity'] = $sell_detail ? $sell_detail->quantity : $detail->quantity;
             $data['product_type'] = $detail['product']['type'];
             $data['quantity'] = $detail->quantity;
             $data['product_id'] = $detail->product_id;
@@ -1111,6 +1133,7 @@ class SalesReturnController extends BaseController
             $data['sale_unit_id'] = $unit?$unit->id:'';
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+            $data['custom_name'] = $detail->custom_name;
 
             if ($detail->discount_method == '2') {
                 $data['DiscountNet'] = $detail->discount;

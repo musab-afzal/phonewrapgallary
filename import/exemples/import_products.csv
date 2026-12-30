@@ -1,4 +1,6 @@
-name,code,category,brand,cost,price,unit,stock_alert,note,qty_min_sale
-Product 1,23454378,Perfume,gucci,15,20,pc,0,details product 1,2
-Product 2,11111111,Sport,Nike,30,45,pc,10,details product 2,3
-Product 3,88888888,Fruit,,5,7,kg,50,details product 3,0
+name,code,category,brand,unit,cost,price,stock,stock_alert,note
+"iPhone 15 Clear Case",PWG-1001,"Phone Cases",Spigen,pc,450,900,25,5,"Transparent TPU case"
+"Samsung S24 Matte Wrap",PWG-1002,"Phone Wraps",,pc,300,750,40,10,
+"Tempered Glass 9H",PWG-1003,"Screen Protectors",Generic,,60,250,100,20,"Unit left empty: default unit is used"
+"Type-C Fast Cable 1m",,Cables,Anker,pc,180,450,30,5,"Code left empty: a code is generated"
+"Camera Lens Protector",PWG-1005,,,,90,300,0,0,"Category left empty: goes to General"

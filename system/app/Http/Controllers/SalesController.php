@@ -25,6 +25,8 @@ use App\Models\Shipment;
 use App\Models\sms_gateway;
 use App\Models\Role;
 use App\Models\SaleReturn;
+use App\Models\SaleReturnDetails;
+use App\Models\PaymentSaleReturns;
 use App\Models\Sale;
 use App\Models\SaleDetail;
 use App\Models\Setting;
@@ -102,6 +104,7 @@ class SalesController extends BaseController
                         ->orWhere('GrandTotal', $request->search)
                         ->orWhere('payment_statut', 'like', "%{$request->search}%")
                         ->orWhere('shipping_status', 'like', "%{$request->search}%")
+                        ->orWhere('return_status', 'like', "%{$request->search}%")
                         ->orWhere(function ($query) use ($request) {
                             return $query->whereHas('client', function ($q) use ($request) {
                                 $q->where('name', 'LIKE', "%{$request->search}%");
@@ -146,6 +149,7 @@ class SalesController extends BaseController
             $item['paid_amount'] = number_format($Sale['paid_amount'], 2, '.', '');
             $item['due'] = number_format($item['GrandTotal'] - $item['paid_amount'], 2, '.', '');
             $item['payment_status'] = $Sale['payment_statut'];
+            $item = array_merge($item, $this->saleReturnSummary($Sale));
 
             if (SaleReturn::where('sale_id', $Sale['id'])->where('deleted_at', '=', null)->exists()) {
                 $sellReturn = SaleReturn::where('sale_id', $Sale['id'])->where('deleted_at', '=', null)->first();
@@ -461,7 +465,7 @@ class SalesController extends BaseController
 
                         if($product_unit_sale_id['unitSale']){
                             $old_unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                        }{
+                        }else{
                             $old_unit = NULL;
                         }
                     }
@@ -610,99 +614,13 @@ class SalesController extends BaseController
      public function destroy(Request $request, $id)
      {
          $this->authorizeForUser($request->user('api'), 'delete', Sale::class);
- 
+
          \DB::transaction(function () use ($id, $request) {
              $role = Auth::user()->roles()->first();
              $view_records = Role::findOrFail($role->id)->inRole('record_view');
-             $current_Sale = Sale::findOrFail($id);
-             $old_sale_details = SaleDetail::where('sale_id', $id)->get();
-             $shipment_data =  Shipment::where('sale_id', $id)->first();
-
-             if (SaleReturn::where('sale_id', $id)->where('deleted_at', '=', null)->exists()) {
-                return response()->json(['success' => false , 'Return exist for the Transaction' => false], 403);
-            }else{
-                
-                // Check If User Has Permission view All Records
-                if (!$view_records) {
-                    // Check If User->id === Sale->id
-                    $this->authorizeForUser($request->user('api'), 'check_record', $current_Sale);
-                }
-                foreach ($old_sale_details as $key => $value) {
-                    
-                    //check if detail has sale_unit_id Or Null
-                    if($value['sale_unit_id'] !== null){
-                        $old_unit = Unit::where('id', $value['sale_unit_id'])->first();
-                    }else{
-                        $product_unit_sale_id = Product::with('unitSale')
-                        ->where('id', $value['product_id'])
-                        ->first();
-                        if($product_unit_sale_id['unitSale']){
-                            $old_unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                        }{
-                            $old_unit = NULL;
-                        }
-                    }
-
-                    if ($current_Sale->statut == "completed") {
-
-                        if ($value['product_variant_id'] !== null) {
-                            $product_warehouse = product_warehouse::where('deleted_at', '=', null)
-                                ->where('warehouse_id', $current_Sale->warehouse_id)
-                                ->where('product_id', $value['product_id'])
-                                ->where('product_variant_id', $value['product_variant_id'])
-                                ->first();
-
-                            if ($product_warehouse && $old_unit) {
-                                if ($old_unit->operator == '/') {
-                                    $product_warehouse->qte += $value['quantity'] / $old_unit->operator_value;
-                                } else {
-                                    $product_warehouse->qte += $value['quantity'] * $old_unit->operator_value;
-                                }
-                                $product_warehouse->save();
-                            }
-
-                        } else {
-                            $product_warehouse = product_warehouse::where('deleted_at', '=', null)
-                                ->where('warehouse_id', $current_Sale->warehouse_id)
-                                ->where('product_id', $value['product_id'])
-                                ->first();
-                            if ($product_warehouse && $old_unit) {
-                                if ($old_unit->operator == '/') {
-                                    $product_warehouse->qte += $value['quantity'] / $old_unit->operator_value;
-                                } else {
-                                    $product_warehouse->qte += $value['quantity'] * $old_unit->operator_value;
-                                }
-                                $product_warehouse->save();
-                            }
-                        }
-                    }
-                    
-                }
-
-                if($shipment_data){
-                    $shipment_data->delete();
-                }
-                $current_Sale->details()->delete();
-                $current_Sale->update([
-                    'deleted_at' => Carbon::now(),
-                    'shipping_status' => NULL,
-                ]);
-
-
-                $Payment_Sale_data = PaymentSale::where('sale_id', $id)->get();
-                foreach($Payment_Sale_data as $Payment_Sale){
-                    if($Payment_Sale->Reglement == 'credit card') {
-                        $PaymentWithCreditCard = PaymentWithCreditCard::where('payment_id', $Payment_Sale->id)->first();
-                        if($PaymentWithCreditCard){
-                            $PaymentWithCreditCard->delete();
-                        }
-                    }
-                    $Payment_Sale->delete();
-                }
-            }
- 
+             $this->removeSale($id, $request, $view_records);
          }, 10);
- 
+
          return response()->json(['success' => true]);
      }
 
@@ -716,100 +634,164 @@ class SalesController extends BaseController
         \DB::transaction(function () use ($request) {
             $role = Auth::user()->roles()->first();
             $view_records = Role::findOrFail($role->id)->inRole('record_view');
-            $selectedIds = $request->selectedIds;
+            $selectedIds = $request->selectedIds ?: [];
             foreach ($selectedIds as $sale_id) {
-
-                if (SaleReturn::where('sale_id', $sale_id)->where('deleted_at', '=', null)->exists()) {
-                    return response()->json(['success' => false , 'Return exist for the Transaction' => false], 403);
-                }else{
-                    $current_Sale = Sale::findOrFail($sale_id);
-                    $old_sale_details = SaleDetail::where('sale_id', $sale_id)->get();
-                    $shipment_data =  Shipment::where('sale_id', $sale_id)->first();
-
-                    // Check If User Has Permission view All Records
-                    if (!$view_records) {
-                        // Check If User->id === current_Sale->id
-                        $this->authorizeForUser($request->user('api'), 'check_record', $current_Sale);
-                    }
-                    foreach ($old_sale_details as $key => $value) {
-                    
-                         //check if detail has sale_unit_id Or Null
-                        if($value['sale_unit_id'] !== null){
-                            $old_unit = Unit::where('id', $value['sale_unit_id'])->first();
-                        }else{
-                            $product_unit_sale_id = Product::with('unitSale')
-                            ->where('id', $value['product_id'])
-                            ->first();
-                            if($product_unit_sale_id['unitSale']){
-                                $old_unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                            }{
-                                $old_unit = NULL;
-                            }
-                        }
-        
-                        if ($current_Sale->statut == "completed") {
-        
-                            if ($value['product_variant_id'] !== null) {
-                                $product_warehouse = product_warehouse::where('deleted_at', '=', null)
-                                    ->where('warehouse_id', $current_Sale->warehouse_id)
-                                    ->where('product_id', $value['product_id'])
-                                    ->where('product_variant_id', $value['product_variant_id'])
-                                    ->first();
-        
-                                if ($product_warehouse && $old_unit) {
-                                    if ($old_unit->operator == '/') {
-                                        $product_warehouse->qte += $value['quantity'] / $old_unit->operator_value;
-                                    } else {
-                                        $product_warehouse->qte += $value['quantity'] * $old_unit->operator_value;
-                                    }
-                                    $product_warehouse->save();
-                                }
-        
-                            } else {
-                                $product_warehouse = product_warehouse::where('deleted_at', '=', null)
-                                    ->where('warehouse_id', $current_Sale->warehouse_id)
-                                    ->where('product_id', $value['product_id'])
-                                    ->first();
-                                if ($product_warehouse && $old_unit) {
-                                    if ($old_unit->operator == '/') {
-                                        $product_warehouse->qte += $value['quantity'] / $old_unit->operator_value;
-                                    } else {
-                                        $product_warehouse->qte += $value['quantity'] * $old_unit->operator_value;
-                                    }
-                                    $product_warehouse->save();
-                                }
-                            }
-                        }
-                        
-                    }
-
-                    if($shipment_data){
-                        $shipment_data->delete();
-                    }
-                    
-                    $current_Sale->details()->delete();
-                    $current_Sale->update([
-                        'deleted_at' => Carbon::now(),
-                        'shipping_status' => NULL,
-                    ]);
-
-
-                    $Payment_Sale_data = PaymentSale::where('sale_id', $sale_id)->get();
-                    foreach($Payment_Sale_data as $Payment_Sale){
-                        if($Payment_Sale->Reglement == 'credit card') {
-                            $PaymentWithCreditCard = PaymentWithCreditCard::where('payment_id', $Payment_Sale->id)->first();
-                            if($PaymentWithCreditCard){
-                                $PaymentWithCreditCard->delete();
-                            }
-                        }
-                        $Payment_Sale->delete();
-                    }
-                }
+                $this->removeSale($sale_id, $request, $view_records);
             }
-
         }, 10);
 
         return response()->json(['success' => true]);
+    }
+
+    //-------------- Delete one sale (and any return made against it) ---------------\\
+
+    /**
+     * A sale that has a sales return can be deleted too: the return is removed with it.
+     * Stock ends up exactly as it was before the sale: the returned quantity is taken
+     * back out, then the sold quantity is put back in.
+     */
+    private function removeSale($sale_id, Request $request, $view_records)
+    {
+        $current_Sale = Sale::findOrFail($sale_id);
+
+        // Check If User Has Permission view All Records
+        if (!$view_records) {
+            // Check If User->id === Sale->id
+            $this->authorizeForUser($request->user('api'), 'check_record', $current_Sale);
+        }
+
+        // 1) Returns made against this sale
+        $sale_returns = SaleReturn::where('sale_id', $sale_id)->where('deleted_at', '=', null)->get();
+        foreach ($sale_returns as $sale_return) {
+            if ($sale_return->statut == "received") {
+                foreach (SaleReturnDetails::where('sale_return_id', $sale_return->id)->get() as $return_detail) {
+                    $this->moveSaleStock($sale_return->warehouse_id, $return_detail, -1);
+                }
+            }
+            $sale_return->details()->delete();
+            $sale_return->update(['deleted_at' => Carbon::now()]);
+            PaymentSaleReturns::where('sale_return_id', $sale_return->id)->update([
+                'deleted_at' => Carbon::now(),
+            ]);
+        }
+
+        // 2) The sale itself
+        if ($current_Sale->statut == "completed") {
+            foreach (SaleDetail::where('sale_id', $sale_id)->get() as $sale_detail) {
+                $this->moveSaleStock($current_Sale->warehouse_id, $sale_detail, 1);
+            }
+        }
+
+        $shipment_data = Shipment::where('sale_id', $sale_id)->first();
+        if ($shipment_data) {
+            $shipment_data->delete();
+        }
+
+        $current_Sale->details()->delete();
+        $current_Sale->update([
+            'deleted_at' => Carbon::now(),
+            'shipping_status' => NULL,
+            'returned_amount' => 0,
+            'return_status' => NULL,
+        ]);
+
+        $Payment_Sale_data = PaymentSale::where('sale_id', $sale_id)->get();
+        foreach ($Payment_Sale_data as $Payment_Sale) {
+            if ($Payment_Sale->Reglement == 'credit card') {
+                $PaymentWithCreditCard = PaymentWithCreditCard::where('payment_id', $Payment_Sale->id)->first();
+                if ($PaymentWithCreditCard) {
+                    $PaymentWithCreditCard->delete();
+                }
+            }
+            $Payment_Sale->delete();
+        }
+    }
+
+    /**
+     * Add (+1) or remove (-1) the quantity of one sale / sale-return line from warehouse stock,
+     * converting from the line's sale unit to the base unit.
+     */
+    private function moveSaleStock($warehouse_id, $detail, $direction)
+    {
+        if ($detail->sale_unit_id !== null) {
+            $unit = Unit::where('id', $detail->sale_unit_id)->first();
+        } else {
+            $product = Product::with('unitSale')->where('id', $detail->product_id)->first();
+            $unit = ($product && $product['unitSale']) ? Unit::where('id', $product['unitSale']->id)->first() : NULL;
+        }
+
+        if (!$unit) {
+            return;
+        }
+
+        $product_warehouse = product_warehouse::where('deleted_at', '=', null)
+            ->where('warehouse_id', $warehouse_id)
+            ->where('product_id', $detail->product_id)
+            ->where(function ($query) use ($detail) {
+                if ($detail->product_variant_id !== null) {
+                    $query->where('product_variant_id', $detail->product_variant_id);
+                }
+            })
+            ->first();
+
+        if (!$product_warehouse) {
+            return;
+        }
+
+        $base_quantity = $unit->operator == '/'
+            ? $detail->quantity / $unit->operator_value
+            : $detail->quantity * $unit->operator_value;
+
+        $product_warehouse->qte += $direction * $base_quantity;
+        $product_warehouse->save();
+    }
+
+    /**
+     * Return figures for a sale, used by the sales list and the sale detail page.
+     * Payment is judged against what is still billed after the return (GrandTotal - returned).
+     */
+    private function saleReturnSummary($sale)
+    {
+        $returned = (float) $sale->returned_amount;
+        $net_total = max(0, (float) $sale->GrandTotal - $returned);
+
+        $refunded = 0;
+        $return_ids = [];
+        if ($sale->return_status) {
+            $return_ids = SaleReturn::where('sale_id', $sale->id)->where('deleted_at', '=', null)->pluck('id')->toArray();
+            if (count($return_ids)) {
+                $refunded = (float) PaymentSaleReturns::whereIn('sale_return_id', $return_ids)
+                    ->where('deleted_at', '=', null)
+                    ->sum('montant');
+            }
+        }
+
+        $net_paid = (float) $sale->paid_amount - $refunded;
+        $payment_display = $sale->payment_statut;
+
+        if (in_array($sale->return_status, ['partial', 'returned'])) {
+            if ($net_paid > $net_total + 0.005) {
+                $payment_display = 'refund_due';
+            } elseif ($net_total <= 0.005) {
+                $payment_display = $refunded > 0 ? 'refunded' : 'settled';
+            } elseif ($net_paid >= $net_total - 0.005) {
+                $payment_display = 'paid';
+            } elseif ($net_paid > 0.005) {
+                $payment_display = 'partial';
+            } else {
+                $payment_display = 'unpaid';
+            }
+        }
+
+        return [
+            'return_status' => $sale->return_status,
+            'returned_amount' => number_format($returned, 2, '.', ''),
+            'refunded_amount' => number_format($refunded, 2, '.', ''),
+            'net_total' => number_format($net_total, 2, '.', ''),
+            'net_due' => number_format(max(0, $net_total - $net_paid), 2, '.', ''),
+            'refund_due' => number_format(max(0, $net_paid - $net_total), 2, '.', ''),
+            'payment_display' => $payment_display,
+        ];
     }
 
    
@@ -851,6 +833,7 @@ class SalesController extends BaseController
         $sale_details['paid_amount'] = number_format($sale_data->paid_amount, 2, '.', '');
         $sale_details['due'] = number_format($sale_details['GrandTotal'] - $sale_details['paid_amount'], 2, '.', '');
         $sale_details['payment_status'] = $sale_data->payment_statut;
+        $sale_details = array_merge($sale_details, $this->saleReturnSummary($sale_data));
 
         if (SaleReturn::where('sale_id', $id)->where('deleted_at', '=', null)->exists()) {
             $sellReturn = SaleReturn::where('sale_id', $id)->where('deleted_at', '=', null)->first();
@@ -872,7 +855,7 @@ class SalesController extends BaseController
 
                 if($product_unit_sale_id['unitSale']){
                     $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                }{
+                }else{
                     $unit = NULL;
                 }
             }
@@ -886,8 +869,8 @@ class SalesController extends BaseController
                 $data['name'] = '['.$productsVariants->name .']'. $detail['product']['name'];
  
             } else {
-                $data['code'] = $detail['product']['code'];
-                $data['name'] = $detail['product']['name'];
+                $data['code'] = $detail->custom_name ? '' : $detail['product']['code'];
+                $data['name'] = $detail->custom_name ? $detail->custom_name : $detail['product']['name'];
             }
 
             $data['quantity'] = $detail->quantity;
@@ -951,6 +934,13 @@ class SalesController extends BaseController
         $item['warehouse_name'] = $sale['warehouse']->name;
         $item['GrandTotal'] = number_format($sale->GrandTotal, 2, '.', '');
         $item['paid_amount'] = number_format($sale->paid_amount, 2, '.', '');
+        $item['due'] = number_format(max(0, $sale->GrandTotal - $sale->paid_amount), 2, '.', '');
+        $item['client_phone'] = $sale['client']->phone;
+        $item['client_adr'] = $sale['client']->adresse;
+        $item['cashier'] = $sale['user'] ? $sale['user']->username : '';
+        $item['notes'] = $sale->notes;
+        $item['returned_amount'] = number_format($sale->returned_amount, 2, '.', '');
+        $item['return_status'] = $sale->return_status;
 
         foreach ($sale['details'] as $detail) {
 
@@ -963,7 +953,7 @@ class SalesController extends BaseController
                 ->first();
                 if($product_unit_sale_id['unitSale']){
                     $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                }{
+                }else{
                     $unit = NULL;
                 }
 
@@ -978,14 +968,16 @@ class SalesController extends BaseController
                     $data['name'] = '['.$productsVariants->name . ']' . $detail['product']['name'];
                     
                 } else {
-                    $data['code'] = $detail['product']['code'];
-                    $data['name'] = $detail['product']['name'];
+                    $data['code'] = $detail->custom_name ? '' : $detail['product']['code'];
+                    $data['name'] = $detail->custom_name ? $detail->custom_name : $detail['product']['name'];
                 }
                 
            
             $data['quantity'] = number_format($detail->quantity, 2, '.', '');
             $data['total'] = number_format($detail->total, 2, '.', '');
+            $data['price'] = number_format($detail->quantity > 0 ? $detail->total / $detail->quantity : $detail->price, 2, '.', '');
             $data['unit_sale'] = $unit?$unit->ShortName:'';
+            $data['is_custom'] = $detail->custom_name ? 1 : 0;
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
@@ -1101,7 +1093,7 @@ class SalesController extends BaseController
 
                 if($product_unit_sale_id['unitSale']){
                     $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                }{
+                }else{
                     $unit = NULL;
                 }
 
@@ -1115,8 +1107,8 @@ class SalesController extends BaseController
                 $data['code'] = $productsVariants->code;
                 $data['name'] = '['.$productsVariants->name . ']' . $detail['product']['name'];
             } else {
-                $data['code'] = $detail['product']['code'];
-                $data['name'] = $detail['product']['name'];
+                $data['code'] = $detail->custom_name ? '' : $detail['product']['code'];
+                $data['name'] = $detail->custom_name ? $detail->custom_name : $detail['product']['name'];
             }
 
                 $data['detail_id'] = $detail_id += 1;
@@ -1264,7 +1256,7 @@ class SalesController extends BaseController
 
                     if($product_unit_sale_id['unitSale']){
                         $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                    }{
+                    }else{
                         $unit = NULL;
                     }
     
@@ -1302,8 +1294,8 @@ class SalesController extends BaseController
   
                   $item_product ? $data['del'] = 0 : $data['del'] = 1;
                   $data['product_variant_id'] = null;
-                  $data['code'] = $detail['product']['code'];
-                  $data['name'] = $detail['product']['name'];
+                  $data['code'] = $detail->custom_name ? '' : $detail['product']['code'];
+                  $data['name'] = $detail->custom_name ? $detail->custom_name : $detail['product']['name'];
 
                   if ($unit && $unit->operator == '/') {
                         $stock= $item_product ? $item_product->qte * $unit->operator_value : 0;
@@ -1467,8 +1459,8 @@ class SalesController extends BaseController
 
                     $item_product ? $data['del'] = 0 : $data['del'] = 1;
                     $data['product_variant_id'] = null;
-                    $data['code'] = $detail['product']['code'];
-                    $data['name'] = $detail['product']['name'];
+                    $data['code'] = $detail->custom_name ? '' : $detail['product']['code'];
+                    $data['name'] = $detail->custom_name ? $detail->custom_name : $detail['product']['name'];
 
                     if ($unit && $unit->operator == '/') {
                         $stock = $item_product ? $item_product->qte * $unit->operator_value : 0;
@@ -1585,7 +1577,7 @@ class SalesController extends BaseController
 
                 if($product_unit_sale_id['unitSale']){
                     $unit = Unit::where('id', $product_unit_sale_id['unitSale']->id)->first();
-                }{
+                }else{
                     $unit = NULL;
                 }
 
@@ -1623,8 +1615,8 @@ class SalesController extends BaseController
 
                 $item_product ? $data['del'] = 0 : $data['del'] = 1;
                 $data['product_variant_id'] = null;
-                $data['code'] = $detail['product']['code'];
-                $data['name'] = $detail['product']['name'];
+                $data['code'] = $detail->custom_name ? '' : $detail['product']['code'];
+                $data['name'] = $detail->custom_name ? $detail->custom_name : $detail['product']['name'];
 
                 if ($unit && $unit->operator == '/') {
                     $stock = $item_product ? $item_product->qte * $unit->operator_value : 0;

@@ -4,6 +4,7 @@ return [
     'record_book' => true,
     'manual_order_dispatch' => true,
     'hrm' => true,
+    'ledger' => true,
 
     'settings' => [
         'system_setting' => true,

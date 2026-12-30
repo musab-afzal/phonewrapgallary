@@ -115,7 +115,7 @@
                         >
                           <td>{{detail.detail_id}}</td>
                           <td>
-                            <span>{{detail.code}}</span>
+                            <span class="text-muted">{{detail.category || $t('Categorie')}}</span>
                             <br>
                             <span class="badge badge-success">{{detail.name}}</span>
                           </td>
@@ -971,6 +971,7 @@ export default {
         this.product.discount_Method = "2";
         this.product.product_id = response.data.id;
         this.product.name = response.data.name;
+        this.product.category = response.data.category;
         this.product.Net_cost = response.data.Net_cost;
         this.product.Unit_cost = response.data.Unit_cost;
         this.product.taxe = response.data.tax_cost;

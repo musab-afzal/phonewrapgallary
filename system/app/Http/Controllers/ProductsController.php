@@ -112,6 +112,7 @@ class ProductsController extends BaseController
 
         $item['id'] = $product_warehouse->product_id;
         $item['product_type'] = $product->type;
+        $item['category'] = ($product->category_id && $product['category']) ? $product['category']->name : '';
         $item['Type_barcode'] = $product->Type_barcode;
         $firstimage = explode(',', (string) $product->image);
         $item['image'] = $firstimage[0];
@@ -182,6 +183,7 @@ class ProductsController extends BaseController
 
         $products = Product::with('unit', 'category', 'brand')
             ->where('products.user_id', auth()->id())
+            ->where('products.code', '!=', \App\utils\CatalogDefaults::CUSTOM_ITEM_CODE)
             ->where('deleted_at', '=', null);
 
         //Multiple Filter
@@ -1246,6 +1248,156 @@ class ProductsController extends BaseController
 
     }
 
+    //------------ Products for the purchase page (bulk picker) -----------------\\
+
+    /**
+     * Products of one warehouse, ready to be dropped into a purchase as order lines.
+     * state=in_stock : products that still have stock in the warehouse
+     * state=no_stock : products with nothing in stock yet (newly added ones first)
+     */
+    public function purchase_picker(Request $request)
+    {
+        $this->authorizeForUser($request->user('api'), 'create', \App\Models\Purchase::class);
+
+        $warehouse_id = (int) $request->warehouse_id;
+        $user_auth = auth()->user();
+        if (!$user_auth->is_all_warehouses) {
+            $allowed = UserWarehouse::where('user_id', $user_auth->id)->pluck('warehouse_id')->map(function ($id) {
+                return (int) $id;
+            })->toArray();
+
+            if (!in_array($warehouse_id, $allowed)) {
+                abort(403);
+            }
+        }
+
+        $state = $request->input('state') === 'no_stock' ? 'no_stock' : 'in_stock';
+        $search = trim((string) $request->input('search', ''));
+        $perPage = max(1, min((int) $request->input('limit', 10), 200));
+        $page = max(1, (int) $request->input('page', 1));
+
+        $base = $this->productWarehouseQuery()
+            ->select('product_warehouse.*')
+            ->join('products', 'product_warehouse.product_id', '=', 'products.id')
+            ->leftJoin('product_variants', function ($join) {
+                $join->on('product_warehouse.product_variant_id', '=', 'product_variants.id')
+                    ->on('product_warehouse.product_id', '=', 'product_variants.product_id');
+            })
+            ->where('product_warehouse.warehouse_id', $warehouse_id)
+            ->where('product_warehouse.deleted_at', '=', null)
+            ->where('product_warehouse.manage_stock', true)
+            ->where('products.deleted_at', '=', null)
+            ->where('products.is_active', '=', 1)
+            ->where('products.type', '!=', 'is_service')
+            ->where(function ($query) {
+                $query->whereNull('product_warehouse.product_variant_id')
+                    ->orWhereNull('product_variants.deleted_at');
+            });
+
+        if ($request->filled('category_id')) {
+            $base->where('products.category_id', (int) $request->category_id);
+        }
+
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $base->where(function ($query) use ($like) {
+                $query->where('products.name', 'LIKE', $like)
+                    ->orWhere('products.code', 'LIKE', $like)
+                    ->orWhere('product_variants.name', 'LIKE', $like)
+                    ->orWhere('product_variants.code', 'LIKE', $like);
+            });
+        }
+
+        $counts = [
+            'in_stock' => (clone $base)->where('product_warehouse.qte', '>', 0)->count('product_warehouse.id'),
+            'no_stock' => (clone $base)->where('product_warehouse.qte', '<=', 0)->count('product_warehouse.id'),
+        ];
+
+        if ($state === 'no_stock') {
+            $base->where('product_warehouse.qte', '<=', 0)
+                ->orderBy('products.id', 'desc')
+                ->orderBy('product_warehouse.id', 'desc');
+        } else {
+            $base->where('product_warehouse.qte', '>', 0)
+                ->orderBy('products.name', 'asc')
+                ->orderBy('product_warehouse.id', 'asc');
+        }
+
+        $rows = $base->with(['product.unitPurchase', 'product.category', 'productVariant'])
+            ->offset(($page - 1) * $perPage)
+            ->limit($perPage)
+            ->get();
+
+        $data = [];
+        foreach ($rows as $row) {
+            $product = $row['product'];
+            $variant = $row->product_variant_id ? $row['productVariant'] : null;
+            $unit = $product['unitPurchase'];
+
+            $base_cost = (float) ($variant ? $variant->cost : $product->cost);
+            if ($unit) {
+                $cost = $unit->operator == '/' ? $base_cost / $unit->operator_value : $base_cost * $unit->operator_value;
+                $stock = $unit->operator == '/' ? $row->qte * $unit->operator_value : $row->qte / $unit->operator_value;
+            } else {
+                $cost = $base_cost;
+                $stock = $row->qte;
+            }
+
+            $tax_percent = (float) $product->TaxNet;
+            if ($tax_percent != 0 && $product->tax_method == '1') {
+                $net_cost = $cost;
+                $tax_cost = $cost * $tax_percent / 100;
+            } elseif ($tax_percent != 0) {
+                $net_cost = $cost / (($tax_percent / 100) + 1);
+                $tax_cost = $cost - $net_cost;
+            } else {
+                $net_cost = $cost;
+                $tax_cost = 0;
+            }
+
+            $image = explode(',', (string) $product->image);
+
+            $data[] = [
+                'key' => $row->product_id . '-' . ($row->product_variant_id ?: 0),
+                'product_id' => $row->product_id,
+                'product_variant_id' => $row->product_variant_id,
+                'code' => $variant ? $variant->code : $product->code,
+                'name' => $variant ? '[' . $variant->name . ']' . $product->name : $product->name,
+                'category' => $product['category'] ? $product['category']->name : '',
+                'image' => $image[0],
+                'stock' => round($stock, 3),
+                'fix_stock' => $row->qte,
+                'unitPurchase' => $unit ? $unit->ShortName : '',
+                'purchase_unit_id' => $unit ? $unit->id : '',
+                'Unit_cost' => $cost,
+                'Net_cost' => $net_cost,
+                'fix_cost' => $base_cost,
+                'taxe' => $tax_cost,
+                'tax_method' => $product->tax_method,
+                'tax_percent' => $tax_percent,
+                'is_imei' => $product->is_imei,
+            ];
+        }
+
+        $total = $counts[$state];
+        $response = [
+            'products' => $data,
+            'counts' => $counts,
+            'pagination' => [
+                'current_page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'last_page' => max(1, (int) ceil($total / $perPage)),
+            ],
+        ];
+
+        if ($request->boolean('with_categories')) {
+            $response['categories'] = Category::where('deleted_at', '=', null)->orderBy('name')->get(['id', 'name']);
+        }
+
+        return response()->json($response);
+    }
+
     //------------ Get products By Warehouse -----------------\\
 
     public function Products_by_Warehouse(request $request, $id)
@@ -1288,6 +1440,7 @@ class ProductsController extends BaseController
                         'price',
                         'unit_sale_id',
                         'unit_purchase_id',
+                        'category_id',
                         'TaxNet',
                         'tax_method',
                         'image',
@@ -1300,6 +1453,7 @@ class ProductsController extends BaseController
                 },
                 'product.unitSale:id,ShortName,operator,operator_value',
                 'product.unitPurchase:id,ShortName,operator,operator_value',
+                'product.category:id,name',
                 'productVariant:id,product_id,name,code,cost,price,deleted_at',
             ])
             ->join('products', 'product_warehouse.product_id', '=', 'products.id')
@@ -1401,7 +1555,7 @@ class ProductsController extends BaseController
     public function show_product_data($id , $variant_id)
     {
 
-        $Product_data = Product::with('unit')
+        $Product_data = Product::with('unit', 'category')
             ->where('id', $id)
             ->where('user_id', auth()->id())
             ->where('deleted_at', '=', null)
@@ -1409,6 +1563,7 @@ class ProductsController extends BaseController
 
         $data = [];
         $item['id']           = $Product_data['id'];
+        $item['category']     = $Product_data['category'] ? $Product_data['category']->name : '';
         $item['image']        = $Product_data['image'];
         $item['product_type'] = $Product_data['type'];
         $item['Type_barcode'] = $Product_data['Type_barcode'];
@@ -1830,133 +1985,298 @@ class ProductsController extends BaseController
 
     }
 
-    // import Products
+    // import Products (Excel .xlsx / .xls or .csv)
+    //
+    // - Only the "name" column is required. Column titles are matched loosely
+    //   ("Product Name", "Sale Price", "SKU"... are all understood).
+    // - A missing code is generated. A missing category goes to "General".
+    // - A missing unit gets the default unit (Piece), which is created if the shop has none.
+    // - A code that already exists updates that product instead of failing
+    //   (unless update_existing = 0, then the row is skipped).
+    // - Optional "stock" column: opening quantity for NEW products in the chosen warehouse.
     public function import_products(Request $request)
     {
-       
+        // same permission that shows the "Import products" button
+        $import_permission = \App\Models\Permission::where('name', 'product_import')->first();
+        if (!$import_permission || !$request->user('api')->hasRole($import_permission->roles)) {
+            abort(403);
+        }
+
         $file_upload = $request->file('products');
-        $ext = pathinfo($file_upload->getClientOriginalName(), PATHINFO_EXTENSION);
-        if ($ext != 'csv') {
+        if (!$file_upload || !$file_upload->isValid()) {
+            return response()->json(['status' => false, 'msg' => 'Please choose a file to import.']);
+        }
+
+        $ext = strtolower(pathinfo($file_upload->getClientOriginalName(), PATHINFO_EXTENSION));
+        $readers = ['xlsx' => 'Xlsx', 'xls' => 'Xls', 'csv' => 'Csv'];
+        if (!isset($readers[$ext])) {
             return response()->json([
-                'msg' => 'must be in csv format',
                 'status' => false,
+                'msg' => 'File must be an Excel file (.xlsx, .xls) or a .csv file.',
             ]);
-        } else {
-            $data = array();
-            $rowcount = 0;
-            if (($handle = fopen($file_upload, "r")) !== false) {
+        }
 
-                $max_line_length = defined('MAX_LINE_LENGTH') ? MAX_LINE_LENGTH : 10000;
-                $header = fgetcsv($handle, $max_line_length);
-                $header_colcount = count($header);
-                while (($row = fgetcsv($handle, $max_line_length)) !== false) {
-                    $row_colcount = count($row);
-                    if ($row_colcount == $header_colcount) {
-                        $entry = array_combine($header, $row);
-                        $data[] = $entry;
-                    } else {
-                        return null;
-                    }
-                    $rowcount++;
+        @set_time_limit(300);
+
+        try {
+            $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReader($readers[$ext]);
+            $reader->setReadDataOnly(true);
+            $rows = $reader->load($file_upload->getRealPath())->getActiveSheet()->toArray(null, true, false, false);
+        } catch (\Throwable $e) {
+            return response()->json(['status' => false, 'msg' => 'Could not read the file: ' . $e->getMessage()]);
+        }
+
+        // ---- header row -> known fields
+        $aliases = [
+            'name' => ['name', 'product', 'productname', 'item', 'itemname', 'title', 'description'],
+            'code' => ['code', 'sku', 'barcode', 'productcode', 'itemcode'],
+            'category' => ['category', 'categoryname', 'cat'],
+            'brand' => ['brand', 'brandname', 'company'],
+            'unit' => ['unit', 'unitname', 'uom'],
+            'cost' => ['cost', 'costprice', 'purchaseprice', 'buyingprice', 'buyprice'],
+            'price' => ['price', 'saleprice', 'sellingprice', 'retailprice', 'sellprice', 'rate'],
+            'stock_alert' => ['stockalert', 'alert', 'alertquantity', 'minstock', 'reorderlevel'],
+            'stock' => ['stock', 'quantity', 'qty', 'openingstock', 'openingqty', 'instock'],
+            'note' => ['note', 'notes', 'details', 'remarks'],
+        ];
+
+        $header = array_shift($rows) ?: [];
+        $map = [];
+        foreach ($header as $index => $title) {
+            $key = preg_replace('/[^a-z0-9]/', '', strtolower((string) $title));
+            foreach ($aliases as $field => $names) {
+                if (!isset($map[$field]) && in_array($key, $names, true)) {
+                    $map[$field] = $index;
                 }
-                fclose($handle);
-            } else {
-                return null;
             }
+        }
 
-
-            $userId = auth()->id();
-            $warehouses = Warehouse::where('deleted_at', null)->pluck('id')->toArray();
-
-              // Create a new instance of Illuminate\Http\Request and pass the imported data to it.
-
-            $validator = validator()->make($data, [
-                '*.name' => 'required',
-                '*.code' => [
-                    'required',
-                    Rule::unique('products', 'code')->where(function ($query) use ($userId) {
-                        return $query->where('deleted_at', null)
-                            ->where('user_id', $userId);
-                    }),
-                ],
+        if (!isset($map['name'])) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'The first row must contain the column titles, and one of them must be "name".',
             ]);
+        }
 
-            if ($validator->fails()) {
-                // Validation failed
-                return response()->json([
-                    'msg' => 'Validation failed',
-                    'errors' => $validator->errors(),
-                    'status' => false,
-                ]);
+        if (count($rows) > 5000) {
+            return response()->json(['status' => false, 'msg' => 'Too many rows. Import at most 5000 products per file.']);
+        }
+
+        $userId = auth()->id();
+        $update_existing = $request->input('update_existing', '1') != '0';
+        $warehouses = Warehouse::where('deleted_at', null)->pluck('id')->toArray();
+        $stock_warehouse = in_array((int) $request->warehouse_id, $warehouses) ? (int) $request->warehouse_id : (count($warehouses) ? $warehouses[0] : null);
+
+        $cell = function ($row, $field) use ($map) {
+            if (!isset($map[$field]) || !array_key_exists($map[$field], $row)) {
+                return '';
             }
-          
-            try {
-                \DB::transaction(function () use ($data, $warehouses, $userId) {
+            return trim((string) $row[$map[$field]]);
+        };
+        $number = function ($value) {
+            $value = str_replace([',', ' '], '', (string) $value);
+            return is_numeric($value) ? (float) $value : null;
+        };
 
+        $created = 0;
+        $updated = 0;
+        $skipped = 0;
+        $errors = [];
+        $units = [];
+        $categories = [];
+        $brands = [];
 
-                    //-- Create New Product
-                    foreach ($data as $key => $value) {
-                        $category = Category::where('deleted_at', null)->firstOrCreate(['name' => $value['category']]);
-                        $category_id = $category->id;
+        try {
+            \DB::transaction(function () use (
+                $rows, $cell, $number, $userId, $update_existing, $warehouses, $stock_warehouse,
+                &$created, &$updated, &$skipped, &$errors, &$units, &$categories, &$brands
+            ) {
+                foreach ($rows as $index => $row) {
+                    $line = $index + 2; // row number as seen in Excel
 
-                        $unit = Unit::where(['ShortName' => $value['unit']])
-                            ->orWhere(['name' => $value['unit']])
-                            ->where('deleted_at', null)->first();
-                        $unit_id = $unit->id;
+                    // ignore blank lines
+                    if (!is_array($row) || trim(implode('', array_map('strval', $row))) === '') {
+                        continue;
+                    }
 
-                        if ($value['brand'] != 'N/A' && $value['brand'] != '') {
-                            $brand = Brand::where('deleted_at', null)->firstOrCreate(['name' => $value['brand']]);
-                            $brand_id = $brand->id;
-                        } else {
-                            $brand_id = NULL;
+                    $name = $cell($row, 'name');
+                    $code = $cell($row, 'code');
+                    // Excel turns long numeric codes into floats like 1.2345678E+7
+                    if ($code !== '' && is_numeric($code) && stripos($code, 'e') !== false) {
+                        $code = number_format((float) $code, 0, '', '');
+                    }
+
+                    $existing = $code === '' ? null : Product::where('code', $code)
+                        ->where('user_id', $userId)
+                        ->where('deleted_at', null)
+                        ->first();
+
+                    // no code in the file: a product with exactly this name counts as the same product,
+                    // so importing the same sheet twice does not create duplicates
+                    if (!$existing && $code === '' && $name !== '') {
+                        $existing = Product::where('name', $name)
+                            ->where('user_id', $userId)
+                            ->where('deleted_at', null)
+                            ->orderBy('id')
+                            ->first();
+                    }
+
+                    if ($existing && !$update_existing) {
+                        $skipped++;
+                        continue;
+                    }
+
+                    if (!$existing && $name === '') {
+                        $errors[] = ['row' => $line, 'message' => 'Name is empty - row not imported.'];
+                        $skipped++;
+                        continue;
+                    }
+
+                    $cost = $number($cell($row, 'cost'));
+                    $price = $number($cell($row, 'price'));
+                    $alert = $number($cell($row, 'stock_alert'));
+                    $stock = $number($cell($row, 'stock'));
+                    $note = $cell($row, 'note');
+
+                    // category
+                    $category_name = $cell($row, 'category');
+                    $category_id = null;
+                    if ($category_name !== '' || !$existing) {
+                        $cat_key = strtolower($category_name);
+                        if (!isset($categories[$cat_key])) {
+                            $categories[$cat_key] = \App\utils\CatalogDefaults::category($category_name)->id;
                         }
+                        $category_id = $categories[$cat_key];
+                    }
+
+                    // brand (optional)
+                    $brand_name = $cell($row, 'brand');
+                    $brand_id = null;
+                    if ($brand_name !== '' && strtoupper($brand_name) !== 'N/A') {
+                        $brand_key = strtolower($brand_name);
+                        if (!isset($brands[$brand_key])) {
+                            $brand = Brand::where('deleted_at', null)->where('name', $brand_name)->first();
+                            if (!$brand) {
+                                $brand = Brand::create(['name' => $brand_name, 'image' => 'no-image.png']);
+                            }
+                            $brands[$brand_key] = $brand->id;
+                        }
+                        $brand_id = $brands[$brand_key];
+                    }
+
+                    // unit: the one named in the file, otherwise the default unit
+                    $unit_name = $cell($row, 'unit');
+                    $unit_key = strtolower($unit_name);
+                    if (!isset($units[$unit_key])) {
+                        if ($unit_name === '' || in_array($unit_key, ['pc', 'pcs', 'piece', 'pieces'])) {
+                            $unit = \App\utils\CatalogDefaults::unit();
+                        } else {
+                            $unit = \App\utils\CatalogDefaults::findUnit($unit_name);
+                            if (!$unit) {
+                                $unit = Unit::create([
+                                    'name' => $unit_name,
+                                    'ShortName' => $unit_name,
+                                    'base_unit' => null,
+                                    'operator' => '*',
+                                    'operator_value' => 1,
+                                ]);
+                            }
+                        }
+                        $units[$unit_key] = $unit->id;
+                    }
+                    $unit_id = $units[$unit_key];
+
+                    if ($existing) {
+                        // ---- update the product that already has this code
+                        if ($name !== '') {
+                            $existing->name = $name;
+                        }
+                        if ($cost !== null) {
+                            $existing->cost = $cost;
+                        }
+                        if ($price !== null) {
+                            $existing->price = $price;
+                        }
+                        if ($category_id) {
+                            $existing->category_id = $category_id;
+                        }
+                        if ($brand_id) {
+                            $existing->brand_id = $brand_id;
+                        }
+                        if ($alert !== null) {
+                            $existing->stock_alert = $alert;
+                        }
+                        if ($note !== '') {
+                            $existing->note = $note;
+                        }
+                        // a product that was saved without a unit gets one now;
+                        // an existing unit is left alone because stock is counted in it
+                        if (!$existing->unit_id && $existing->type != 'is_service') {
+                            $existing->unit_id = $unit_id;
+                            $existing->unit_sale_id = $unit_id;
+                            $existing->unit_purchase_id = $unit_id;
+                        }
+                        $existing->save();
+                        $Product = $existing;
+                        $updated++;
+                    } else {
+                        // ---- new product
                         $Product = new Product;
                         $Product->user_id = $userId;
-                        $Product->name = $value['name'] == '' ? NULL : $value['name'];
-                        $Product->code = $this->check_code_exist($value['code']);
+                        $Product->name = $name;
+                        $Product->code = $code === '' ? $this->generate_random_code('') : $code;
                         $Product->Type_barcode = 'CODE128';
                         $Product->type = 'is_single';
-                        $Product->price = $value['price'];
-                        $Product->cost = $value['cost'];
+                        $Product->price = $price !== null ? $price : 0;
+                        $Product->cost = $cost !== null ? $cost : 0;
                         $Product->category_id = $category_id;
                         $Product->brand_id = $brand_id;
                         $Product->TaxNet = 0;
                         $Product->tax_method = 1;
-                        $Product->note = $value['note'] ? $value['note'] : '';
+                        $Product->note = $note;
                         $Product->unit_id = $unit_id;
                         $Product->unit_sale_id = $unit_id;
                         $Product->unit_purchase_id = $unit_id;
-                        $Product->stock_alert = $value['stock_alert'] ? $value['stock_alert'] : 0;
+                        $Product->stock_alert = $alert !== null ? $alert : 0;
                         $Product->is_variant = 0;
                         $Product->image = 'no-image.png';
                         $Product->save();
+                        $created++;
+                    }
 
-                        if ($warehouses) {
-                            foreach ($warehouses as $warehouse) {
-                                $product_warehouse[] = [
-                                    'product_id' => $Product->id,
-                                    'warehouse_id' => $warehouse,
-                                ];
+                    // one stock row per warehouse (also repairs products that miss one)
+                    if (!$Product->is_variant) {
+                        $have = product_warehouse::where('product_id', $Product->id)
+                            ->where('deleted_at', null)
+                            ->pluck('warehouse_id')
+                            ->toArray();
+
+                        foreach ($warehouses as $warehouse_id) {
+                            if (in_array($warehouse_id, $have)) {
+                                continue;
                             }
+                            $opening = (!$existing && $stock !== null && $stock > 0 && $warehouse_id == $stock_warehouse) ? $stock : 0;
+                            product_warehouse::create([
+                                'product_id' => $Product->id,
+                                'warehouse_id' => $warehouse_id,
+                                'qte' => $opening,
+                                'manage_stock' => $Product->type == 'is_service' ? 0 : 1,
+                            ]);
                         }
                     }
-                    if ($warehouses) {
-                        product_warehouse::insert($product_warehouse);
-                    }
-
-                }, 10);
-
-            } catch (\Exception $e) {
-                // Return error response
-                return response()->json(['status' => false, 'message' => $e->getMessage()], 422);
-            }
-
+                }
+            }, 3);
+        } catch (\Throwable $e) {
+            return response()->json(['status' => false, 'msg' => 'Import failed, nothing was saved: ' . $e->getMessage()], 422);
         }
 
-    
-        // Return success response
-        return response()->json(['status' => true]);
-
+        return response()->json([
+            'status' => true,
+            'created' => $created,
+            'updated' => $updated,
+            'skipped' => $skipped,
+            'errors' => array_slice($errors, 0, 50),
+        ]);
     }
 
     // Generate_random_code

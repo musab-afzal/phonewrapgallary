@@ -171,27 +171,73 @@
             </div>
           </span>
           <div v-else-if="props.column.field == 'statut'">
+            <!-- a sale that was returned shows it here instead of staying "Completed" -->
             <span
-              v-if="props.row.statut == 'completed'"
-              class="badge badge-outline-success"
-            >{{$t('complete')}}</span>
-            <span
-              v-else-if="props.row.statut == 'pending'"
-              class="badge badge-outline-info"
-            >{{$t('Pending')}}</span>
-            <span v-else class="badge badge-outline-warning">{{$t('Ordered')}}</span>
+              v-if="props.row.return_status == 'returned'"
+              class="badge badge-outline-danger"
+            >{{$t('Returned')}}</span>
+            <template v-else>
+              <span
+                v-if="props.row.statut == 'completed'"
+                class="badge badge-outline-success"
+              >{{$t('complete')}}</span>
+              <span
+                v-else-if="props.row.statut == 'pending'"
+                class="badge badge-outline-info"
+              >{{$t('Pending')}}</span>
+              <span v-else class="badge badge-outline-warning">{{$t('Ordered')}}</span>
+              <span
+                v-if="props.row.return_status == 'partial'"
+                class="badge badge-outline-danger ml-1"
+              >{{$t('Partial_Return')}}</span>
+              <span
+                v-else-if="props.row.return_status == 'pending'"
+                class="badge badge-outline-info ml-1"
+              >{{$t('Return_Pending')}}</span>
+            </template>
           </div>
 
           <div v-else-if="props.column.field == 'payment_status'">
             <span
-              v-if="props.row.payment_status == 'paid'"
+              v-if="props.row.payment_display == 'refund_due'"
+              class="badge badge-outline-danger"
+            >{{$t('Refund_Due')}}</span>
+            <span
+              v-else-if="props.row.payment_display == 'refunded'"
+              class="badge badge-outline-secondary"
+            >{{$t('Refunded')}}</span>
+            <span
+              v-else-if="props.row.payment_display == 'settled'"
+              class="badge badge-outline-secondary"
+            >{{$t('Settled')}}</span>
+            <span
+              v-else-if="(props.row.payment_display || props.row.payment_status) == 'paid'"
               class="badge badge-outline-success"
             >{{$t('Paid')}}</span>
             <span
-              v-else-if="props.row.payment_status == 'partial'"
+              v-else-if="(props.row.payment_display || props.row.payment_status) == 'partial'"
               class="badge badge-outline-primary"
             >{{$t('partial')}}</span>
             <span v-else class="badge badge-outline-warning">{{$t('Unpaid')}}</span>
+          </div>
+
+          <div v-else-if="props.column.field == 'GrandTotal'">
+            {{props.row.GrandTotal}}
+            <small
+              v-if="Number(props.row.returned_amount) > 0"
+              class="d-block text-danger"
+            >{{$t('Returned')}}: -{{props.row.returned_amount}}</small>
+          </div>
+
+          <div v-else-if="props.column.field == 'due'">
+            <template v-if="Number(props.row.returned_amount) > 0">
+              {{props.row.net_due}}
+              <small
+                v-if="Number(props.row.refund_due) > 0"
+                class="d-block text-danger"
+              >{{$t('Refund_Due')}}: {{props.row.refund_due}}</small>
+            </template>
+            <template v-else>{{props.row.due}}</template>
           </div>
           <div v-else-if="props.column.field == 'shipping_status'">
             <span
@@ -706,123 +752,24 @@
     </validation-observer>
 
     <!-- Modal Show Invoice POS-->
-    <b-modal hide-footer size="sm" scrollable id="Show_invoice" :title="$t('Invoice_POS')">
-        <div id="invoice-POS">
-          <div style="max-width:400px;margin:0px auto">
-          <div class="info" >
-            <div class="invoice_logo text-center mb-2">
-              <img :src="'/images/'+invoice_pos.setting.logo" alt width="60" height="60">
-            </div>
-            <p>
-                <span>{{$t('date')}} : {{invoice_pos.sale.date}} <br></span>
-                <span v-show="pos_settings.show_address">{{$t('Adress')}} : {{invoice_pos.setting.CompanyAdress}} <br></span>
-                <span v-show="pos_settings.show_email">{{$t('Email')}} : {{invoice_pos.setting.email}} <br></span>
-                <span v-show="pos_settings.show_phone">{{$t('Phone')}} : {{invoice_pos.setting.CompanyPhone}} <br></span>
-                <span v-show="pos_settings.show_customer">{{$t('Customer')}} : {{invoice_pos.sale.client_name}} <br></span>
-                <span v-show="pos_settings.show_Warehouse">{{$t('warehouse')}} : {{invoice_pos.sale.warehouse_name}} <br></span>
-              </p>
-          </div>
-
-          <table>
-            <tbody>
-              <tr v-for="detail_invoice in invoice_pos.details">
-                <td colspan="3">
-                  {{detail_invoice.name}}
-                  <br v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null">
-                  <span v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail_invoice.imei_number}}</span>
-                  <br>
-                  <span>{{formatNumber(detail_invoice.quantity,2)}} {{detail_invoice.unit_sale}} x {{formatNumber(detail_invoice.total/detail_invoice.quantity,2)}}</span>
-                </td>
-                <td style="text-align:right;vertical-align:bottom">{{formatNumber(detail_invoice.total,2)}}</td>
-              </tr>
-
-
-              <tr style="margin-top:10px" v-show="pos_settings.show_discount">
-                <td colspan="3" class="total">{{$t('OrderTax')}}</td>
-                <td style="text-align:right;" class="total">{{invoice_pos.symbol}} {{formatNumber(invoice_pos.sale.taxe ,2)}} ({{formatNumber(invoice_pos.sale.tax_rate,2)}} %)</td>
-              </tr>
-
-              <tr style="margin-top:10px" v-show="pos_settings.show_discount">
-                <td colspan="3" class="total">{{$t('Discount')}}</td>
-                <td style="text-align:right;" class="total">{{invoice_pos.symbol}} {{formatNumber(invoice_pos.sale.discount ,2)}}</td>
-              </tr>
-
-              <tr style="margin-top:10px" v-show="pos_settings.show_discount">
-                <td colspan="3" class="total">{{$t('Shipping')}}</td>
-                <td style="text-align:right;" class="total">{{invoice_pos.symbol}} {{formatNumber(invoice_pos.sale.shipping ,2)}}</td>
-              </tr>
-
-              <tr style="margin-top:10px">
-                <td colspan="3" class="total">{{$t('Total')}}</td>
-                <td style="text-align:right;" class="total">{{invoice_pos.symbol}} {{formatNumber(invoice_pos.sale.GrandTotal ,2)}}</td>
-              </tr>
-
-                  <tr v-show="invoice_pos.sale.paid_amount < invoice_pos.sale.GrandTotal">
-                    <td colspan="3" class="total">{{$t('Paid')}}</td>
-                    <td
-                      style="text-align:right;"
-                      class="total"
-                    >{{invoice_pos.symbol}} {{formatNumber(invoice_pos.sale.paid_amount ,2)}}</td>
-                  </tr>
-
-                  <tr v-show="invoice_pos.sale.paid_amount < invoice_pos.sale.GrandTotal">
-                    <td colspan="3" class="total">{{$t('Due')}}</td>
-                    <td
-                      style="text-align:right;"
-                      class="total"
-                    >{{invoice_pos.symbol}} {{parseFloat(invoice_pos.sale.GrandTotal - invoice_pos.sale.paid_amount).toFixed(2)}}</td>
-                  </tr>
-            </tbody>
-          </table>
-
-           <table
-                class="change mt-3"
-                style=" font-size: 10px;"
-                v-show="invoice_pos.sale.paid_amount > 0"
-              >
-                <thead>
-                  <tr style="background: #eee; ">
-                    <th style="text-align: left;" colspan="1">{{$t('PayeBy')}}:</th>
-                    <th style="text-align: center;" colspan="2">{{$t('Amount')}}:</th>
-                    <th style="text-align: right;" colspan="1">{{$t('Change')}}:</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  <tr v-for="payment_pos in payments">
-                    <td style="text-align: left;" colspan="1">{{payment_pos.Reglement}}</td>
-                    <td
-                      style="text-align: center;"
-                      colspan="2"
-                    >{{formatNumber(payment_pos.montant ,2)}}</td>
-                    <td
-                      style="text-align: right;"
-                      colspan="1"
-                    >{{formatNumber(payment_pos.change ,2)}}</td>
-                  </tr>
-                </tbody>
-              </table>
-
-          <div id="legalcopy" class="ml-2">
-            <p class="legal" v-show="pos_settings.show_note">
-               <strong>{{pos_settings.note_customer}}</strong>
-            </p>
-            <div id="bar" v-show="pos_settings.show_barcode">
-              <barcode
-                class="barcode"
-                :format="barcodeFormat"
-                :value="invoice_pos.sale.Ref"
-                textmargin="0"
-                fontoptions="bold"
-                fontSize= "15"
-                height= "25"
-                width= "1"
-              ></barcode>
-            </div>
-            </div>
-          </div>
-        </div>
-      <button @click="print_it()" class="btn btn-outline-primary">
+    <b-modal
+      hide-footer
+      scrollable
+      id="Show_invoice"
+      :size="pos_settings.printer_type === 'standard' ? 'lg' : 'sm'"
+      :title="$t('Invoice_POS')"
+    >
+      <div id="pwg-invoice-holder" ref="invoice_pos_print">
+        <pos-invoice
+          :sale="invoice_pos.sale"
+          :details="invoice_pos.details"
+          :payments="payments"
+          :setting="invoice_pos.setting"
+          :options="pos_settings"
+          :symbol="invoice_pos.symbol"
+        />
+      </div>
+      <button @click="print_it()" class="btn btn-outline-primary mt-3">
         <i class="i-Billing"></i>
         {{$t('print')}}
       </button>
@@ -838,10 +785,13 @@ import "jspdf-autotable";
 import vueEasyPrint from "vue-easy-print";
 import VueBarcode from "vue-barcode";
 import { loadStripe } from "@stripe/stripe-js";
+import PosInvoice from "./../../../../components/PosInvoice.vue";
+import { printInvoice } from "./../../../../utils/printDocument";
 export default {
   components: {
     vueEasyPrint,
-    barcode: VueBarcode
+    barcode: VueBarcode,
+    "pos-invoice": PosInvoice
   },
   metaInfo: {
     title: "Sales"
@@ -1131,19 +1081,12 @@ export default {
 
     //------------------------------ Print -------------------------\\
     print_it() {
-      var divContents = document.getElementById("invoice-POS").innerHTML;
-      var a = window.open("", "", "height=500, width=500");
-      a.document.write(
-        '<link rel="stylesheet" href="/css/pos_print.css"><html>'
-      );
-      a.document.write("<body >");
-      a.document.write(divContents);
-      a.document.write("</body></html>");
-      a.document.close();
-      
-      setTimeout(() => {
-         a.print();
-      }, 1000);
+      const holder = this.$refs.invoice_pos_print;
+      if (!holder || !holder.firstElementChild) {
+        return;
+      }
+      // paper size and layout follow POS Settings > Invoice (thermal roll or A4/A5 sheet)
+      printInvoice(holder.firstElementChild, this.pos_settings);
     },
 
 
@@ -1926,45 +1869,44 @@ export default {
 
     //------------------------------------------ Remove Sale ------------------------------\\
     Remove_Sale(id , sale_has_return) {
-      if(sale_has_return == 'yes'){
-        this.makeToast("danger", this.$t("Return_exist_for_the_Transaction"), this.$t("Failed"));
-      }else{
-        this.$swal({
-          title: this.$t("Delete.Title"),
-          text: this.$t("Delete.Text"),
-          type: "warning",
-          showCancelButton: true,
-          confirmButtonColor: "#3085d6",
-          cancelButtonColor: "#d33",
-          cancelButtonText: this.$t("Delete.cancelButtonText"),
-          confirmButtonText: this.$t("Delete.confirmButtonText")
-        }).then(result => {
-          if (result.value) {
-            // Start the progress bar.
-            NProgress.start();
-            NProgress.set(0.1);
-            axios
-              .delete("sales/" + id)
-              .then(() => {
-                this.$swal(
-                  this.$t("Delete.Deleted"),
-                  this.$t("Delete.SaleDeleted"),
-                  "success"
-                );
-                Fire.$emit("Delete_sale");
-              })
-              .catch(() => {
-                // Complete the animation of the  progress bar.
-                setTimeout(() => NProgress.done(), 500);
-                this.$swal(
-                  this.$t("Delete.Failed"),
-                  this.$t("Delete.Therewassomethingwronge"),
-                  "warning"
-                );
-              });
-          }
-        });
-      }
+      // A sale with a sales return can be deleted too: its return is deleted with it
+      // and stock goes back to what it was before the sale.
+      const has_return = sale_has_return == 'yes';
+      this.$swal({
+        title: this.$t("Delete.Title"),
+        text: has_return ? this.$t("Delete_Sale_With_Return_Text") : this.$t("Delete.Text"),
+        type: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        cancelButtonText: this.$t("Delete.cancelButtonText"),
+        confirmButtonText: this.$t("Delete.confirmButtonText")
+      }).then(result => {
+        if (result.value) {
+          // Start the progress bar.
+          NProgress.start();
+          NProgress.set(0.1);
+          axios
+            .delete("sales/" + id)
+            .then(() => {
+              this.$swal(
+                this.$t("Delete.Deleted"),
+                this.$t("Delete.SaleDeleted"),
+                "success"
+              );
+              Fire.$emit("Delete_sale");
+            })
+            .catch(() => {
+              // Complete the animation of the  progress bar.
+              setTimeout(() => NProgress.done(), 500);
+              this.$swal(
+                this.$t("Delete.Failed"),
+                this.$t("Delete.Therewassomethingwronge"),
+                "warning"
+              );
+            });
+        }
+      });
     },
     //---- Delete sales by selection
     delete_by_selected() {

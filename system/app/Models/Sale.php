@@ -14,7 +14,8 @@ class Sale extends Model
     protected $fillable = [
         'date', 'Ref', 'is_pos', 'client_id', 'GrandTotal', 'qte_retturn', 'TaxNet', 'tax_rate', 'notes',
         'total_retturn', 'warehouse_id', 'user_id', 'statut', 'discount', 'shipping',
-        'paid_amount', 'payment_statut', 'created_at', 'updated_at', 'deleted_at','shipping_status'
+        'paid_amount', 'payment_statut', 'created_at', 'updated_at', 'deleted_at','shipping_status',
+        'returned_amount', 'return_status',
     ];
 
     protected $casts = [
@@ -30,6 +31,7 @@ class Sale extends Model
         'TaxNet' => 'double',
         'tax_rate' => 'double',
         'paid_amount' => 'double',
+        'returned_amount' => 'double',
     ];
 
     public function user()
@@ -55,6 +57,56 @@ class Sale extends Model
     public function warehouse()
     {
         return $this->belongsTo('App\Models\Warehouse');
+    }
+
+    public function returns()
+    {
+        return $this->hasMany('App\Models\SaleReturn');
+    }
+
+    /**
+     * Recompute what has been returned against a sale.
+     *
+     * returned_amount = total of the non-deleted returns that were actually received.
+     * return_status   = null (no return) | pending (return saved, not received yet)
+     *                   | partial (part of the bill returned) | returned (whole bill returned)
+     *
+     * Call this after a sale return is created, edited or deleted.
+     */
+    public static function syncReturnState($saleId)
+    {
+        if (!$saleId) {
+            return null;
+        }
+
+        $sale = static::withoutGlobalScopes()->where('id', $saleId)->first();
+        if (!$sale) {
+            return null;
+        }
+
+        $returns = SaleReturn::withoutGlobalScopes()
+            ->where('sale_id', $saleId)
+            ->whereNull('deleted_at')
+            ->get(['id', 'GrandTotal', 'statut']);
+
+        $received = (float) $returns->where('statut', 'received')->sum('GrandTotal');
+
+        if ($returns->isEmpty()) {
+            $status = null;
+        } elseif ($received <= 0) {
+            $status = 'pending';
+        } elseif ($received + 0.005 >= (float) $sale->GrandTotal) {
+            $status = 'returned';
+        } else {
+            $status = 'partial';
+        }
+
+        static::withoutGlobalScopes()->where('id', $saleId)->update([
+            'returned_amount' => round($received, 2),
+            'return_status' => $status,
+        ]);
+
+        return $status;
     }
 
 }

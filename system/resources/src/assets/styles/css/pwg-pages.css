@@ -1,0 +1,81 @@
+/*
+ * Shared look of the daily report and ledger pages (figure boxes, card title bar, dense tables).
+ * Imported by each of those pages, so it is present whichever one is opened first.
+ */
+.pwg-daily__box {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #e6e8ef;
+  border-left: 4px solid #c9cedb;
+  min-height: 92px;
+}
+.pwg-daily__box span {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #70657b;
+}
+.pwg-daily__box b {
+  display: block;
+  margin-top: 2px;
+  font-size: 20px;
+  color: #1f1f2e;
+}
+.pwg-daily__box small {
+  display: block;
+  color: #8a8f9c;
+}
+.pwg-daily__box--primary {
+  border-left-color: #663399;
+}
+.pwg-daily__box--good {
+  border-left-color: #1f9d55;
+}
+.pwg-daily__box--bad {
+  border-left-color: #d64545;
+}
+.pwg-daily__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #eceef3;
+}
+.pwg-daily__table th {
+  white-space: nowrap;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #5d5f6d;
+  background: #f8f8fb;
+  border-top: 0;
+}
+.pwg-daily__table td {
+  vertical-align: middle;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pwg-daily__table tfoot td {
+  font-weight: 700;
+  background: #f8f8fb;
+}
+.pwg-daily__row {
+  cursor: pointer;
+}
+.pwg-daily__row:focus {
+  outline: 2px solid #663399;
+  outline-offset: -2px;
+}
+.pwg-daily__row--quiet td {
+  color: #a3a7b3;
+}
+.pwg-ledger__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

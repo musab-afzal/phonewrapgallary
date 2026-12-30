@@ -46,6 +46,13 @@ Thumbs.db
 # OpenSSL random-seed leftovers
 .rnd
 
+# vendor/ is committed (production build). The generic rules above (*.txt, *.log, *.zip ...)
+# would silently drop files from inside it, so re-include everything under it.
+!/system/vendor/**
+
+# Local deploy helpers (database export, server .env with secrets) - never commit
+/deploy/
+
 # User uploads: never commit customers' files; keep only default placeholders
 /images/avatar/*
 !/images/avatar/no_avatar.png
@@ -59,3 +66,6 @@ Thumbs.db
 /images/dispatch_proofs/
 /system/public/images/avatar/*
 !/system/public/images/avatar/no_avatar.png
+
+# Library docs with sample API keys trip GitHub push protection; not needed at runtime
+/system/vendor/stripe/stripe-php/README.md

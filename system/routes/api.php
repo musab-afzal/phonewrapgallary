@@ -236,6 +236,28 @@ Route::middleware(['auth:api', 'Is_Active'])->group(function () {
         Route::delete('entries/{id}', 'DigitalRecordBookController@destroyEntry');
     });
 
+    //--------------------------- Ledger (khata) -----------------------\\
+    //------------------------------------------------------------------\\
+
+    Route::middleware('feature:ledger')->prefix('ledger')->group(function () {
+        Route::get('bootstrap', 'LedgerController@bootstrap');
+        Route::get('parties', 'LedgerController@parties');
+        Route::post('parties', 'LedgerController@storeParty');
+        Route::get('parties/{id}', 'LedgerController@showParty');
+        Route::put('parties/{id}', 'LedgerController@updateParty');
+        Route::delete('parties/{id}', 'LedgerController@destroyParty');
+        Route::post('transactions', 'LedgerController@storeTransaction');
+        Route::get('transactions/{id}', 'LedgerController@showTransaction');
+        Route::put('transactions/{id}', 'LedgerController@updateTransaction');
+        Route::delete('transactions/{id}', 'LedgerController@destroyTransaction');
+    });
+
+    //--------------------------- Day book report ----------------------\\
+    //------------------------------------------------------------------\\
+
+    Route::get('daily_report', 'DailyReportController@index');
+    Route::get('daily_report/{date}', 'DailyReportController@show')->where('date', '\\d{4}-\\d{2}-\\d{2}');
+
     //------------------------------- PRODUCTS --------------------------\\
     //------------------------------------------------------------------\\
 
@@ -247,6 +269,8 @@ Route::middleware(['auth:api', 'Is_Active'])->group(function () {
 
     Route::resource('products', 'ProductsController');
     Route::post('products/import/csv', 'ProductsController@import_products');
+    Route::post('products/import/file', 'ProductsController@import_products');
+    Route::get('purchase_product_picker', 'ProductsController@purchase_picker');
     Route::get('get_Products_by_warehouse/{id}', 'ProductsController@Products_by_Warehouse');
     Route::get('get_product_detail/{id}', 'ProductsController@Get_Products_Details');
     Route::get('get_products_stock_alerts', 'ProductsController@Products_Alert');

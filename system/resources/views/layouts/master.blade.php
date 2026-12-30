@@ -35,6 +35,6 @@
     <script>
       window.appFeatures = @json(feature_flags());
     </script>
-    <script src="/js/main.min.js?v=4.0.6"></script>
+    <script src="/js/main.min.js?v={{ @filemtime(public_path('js/main.min.js')) ?: '4.0.6' }}"></script>
   </body>
 </html>

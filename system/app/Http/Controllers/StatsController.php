@@ -115,28 +115,42 @@ class StatsController extends Controller
 
         $base = $this->scopeToVisible($model::query(), $table);
 
+        // Sales are counted net of what was returned against them: a returned bill
+        // leaves "sales" and shows up under "sales returns" instead.
+        $isSales = $table === 'sales';
+        $amount = $isSales ? '(GrandTotal - COALESCE(returned_amount, 0))' : 'GrandTotal';
+        $dueSql = $isSales
+            ? 'COALESCE(SUM(GREATEST(GrandTotal - COALESCE(returned_amount, 0) - paid_amount, 0)),0)'
+            : 'COALESCE(SUM(GrandTotal - paid_amount),0)';
+
         $totals = (clone $base)->selectRaw(
-            'COUNT(*) as cnt, COALESCE(SUM(GrandTotal),0) as total'
-            . ($hasPayments ? ', COALESCE(SUM(paid_amount),0) as paid' : '')
+            "COUNT(*) as cnt, COALESCE(SUM($amount),0) as total"
+            . ($hasPayments ? ", COALESCE(SUM(paid_amount),0) as paid, $dueSql as due" : '')
+            . ($isSales ? ', COALESCE(SUM(returned_amount),0) as returned' : '')
         )->first();
 
-        $today = (clone $base)->whereDate($table . '.date', Carbon::today())->sum('GrandTotal');
+        $today = (clone $base)->whereDate($table . '.date', Carbon::today())
+            ->selectRaw("COALESCE(SUM($amount),0) as v")->value('v');
         $month = (clone $base)->whereBetween($table . '.date', [
             Carbon::now()->startOfMonth()->toDateString(), Carbon::now()->endOfMonth()->toDateString(),
-        ])->sum('GrandTotal');
+        ])->selectRaw("COALESCE(SUM($amount),0) as v")->value('v');
 
         $cards = [
             $this->card('count', 'Total Records', (int) $totals->cnt, 'number', 'primary', 'i-Files'),
-            $this->card('total', 'Total Amount', round($totals->total, 2), 'currency', 'success', 'i-Money-2'),
+            $this->card('total', $isSales ? 'Net Sales' : 'Total Amount', round($totals->total, 2), 'currency', 'success', 'i-Money-2'),
         ];
         if ($hasPayments) {
             $cards[] = $this->card('paid', 'Paid', round($totals->paid, 2), 'currency', 'info', 'i-Checkout');
-            $cards[] = $this->card('due', 'Due', round($totals->total - $totals->paid, 2), 'currency', 'danger', 'i-Hour');
+            $cards[] = $this->card('due', 'Due', round($totals->due, 2), 'currency', 'danger', 'i-Hour');
         }
-        $cards[] = $this->card('month', 'This Month', round($month, 2), 'currency', 'warning', 'i-Calendar-4');
+        if ($isSales) {
+            $cards[] = $this->card('returned', 'Returned', round($totals->returned, 2), 'currency', 'dark', 'i-Back');
+        } else {
+            $cards[] = $this->card('month', 'This Month', round($month, 2), 'currency', 'warning', 'i-Calendar-4');
+        }
         $cards[] = $this->card('today', 'Today', round($today, 2), 'currency', 'secondary', 'i-Clock');
 
-        [$labels, $amounts] = $this->dailySeries($base, $table, 'SUM(GrandTotal)', $days);
+        [$labels, $amounts] = $this->dailySeries($base, $table, "SUM($amount)", $days);
         [, $counts] = $this->dailySeries($base, $table, 'COUNT(*)', $days);
 
         return [
@@ -145,8 +159,10 @@ class StatsController extends Controller
                 'title'  => 'Last ' . $days . ' days',
                 'days'   => $days,
                 'labels' => $labels,
+                // the chart's days are clickable: each one opens the full report of that day
+                'drilldown' => 'day',
                 'series' => [
-                    ['name' => 'Amount', 'type' => 'bar', 'data' => $amounts, 'currency' => true],
+                    ['name' => $isSales ? 'Net Sales' : 'Amount', 'type' => 'bar', 'data' => $amounts, 'currency' => true],
                     ['name' => 'Count', 'type' => 'line', 'data' => $counts, 'axis' => 1],
                 ],
             ],

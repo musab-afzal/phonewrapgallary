@@ -70,11 +70,23 @@
               <div>
                 {{$t('PaymentStatus')}} :
                 <span
-                  v-if="sale.payment_status == 'paid'"
+                  v-if="sale.payment_display == 'refund_due'"
+                  class="badge badge-outline-danger"
+                >{{$t('Refund_Due')}}</span>
+                <span
+                  v-else-if="sale.payment_display == 'refunded'"
+                  class="badge badge-outline-secondary"
+                >{{$t('Refunded')}}</span>
+                <span
+                  v-else-if="sale.payment_display == 'settled'"
+                  class="badge badge-outline-secondary"
+                >{{$t('Settled')}}</span>
+                <span
+                  v-else-if="(sale.payment_display || sale.payment_status) == 'paid'"
                   class="badge badge-outline-success"
                 >{{$t('Paid')}}</span>
                 <span
-                  v-else-if="sale.payment_status == 'partial'"
+                  v-else-if="(sale.payment_display || sale.payment_status) == 'partial'"
                   class="badge badge-outline-primary"
                 >{{$t('partial')}}</span>
                 <span v-else class="badge badge-outline-warning">{{$t('Unpaid')}}</span>
@@ -83,14 +95,31 @@
               <div>
                 {{$t('Status')}} :
                 <span
-                  v-if="sale.statut == 'completed'"
-                  class="badge badge-outline-success"
-                >{{$t('complete')}}</span>
-                <span
-                  v-else-if="sale.statut == 'pending'"
-                  class="badge badge-outline-info"
-                >{{$t('Pending')}}</span>
-                <span v-else class="badge badge-outline-warning">{{$t('Ordered')}}</span>
+                  v-if="sale.return_status == 'returned'"
+                  class="badge badge-outline-danger"
+                >{{$t('Returned')}}</span>
+                <template v-else>
+                  <span
+                    v-if="sale.statut == 'completed'"
+                    class="badge badge-outline-success"
+                  >{{$t('complete')}}</span>
+                  <span
+                    v-else-if="sale.statut == 'pending'"
+                    class="badge badge-outline-info"
+                  >{{$t('Pending')}}</span>
+                  <span v-else class="badge badge-outline-warning">{{$t('Ordered')}}</span>
+                  <span
+                    v-if="sale.return_status == 'partial'"
+                    class="badge badge-outline-danger ml-1"
+                  >{{$t('Partial_Return')}}</span>
+                  <span
+                    v-else-if="sale.return_status == 'pending'"
+                    class="badge badge-outline-info ml-1"
+                  >{{$t('Return_Pending')}}</span>
+                </template>
+              </div>
+              <div v-if="sale.sale_has_return == 'yes'">
+                <router-link :to="'/app/sale_return/detail/' + sale.salereturn_id">{{$t('View_Sale_Return')}}</router-link>
               </div>
             </b-col>
           </b-row>
@@ -112,7 +141,7 @@
                   </thead>
                   <tbody>
                     <tr v-for="detail in details">
-                      <td><span>{{detail.code}} ({{detail.name}})</span>
+                      <td><span v-if="detail.code">{{detail.code}} ({{detail.name}})</span><span v-else>{{detail.name}}</span>
                         <p v-show="detail.is_imei && detail.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail.imei_number}}</p>
                       </td>
                       <td>{{currentUser.currency}} {{formatNumber(detail.Net_price,3)}}</td>
@@ -129,17 +158,17 @@
             <div class="offset-md-9 col-md-3 mt-4">
               <table class="table table-striped table-sm">
                 <tbody>
-                  <tr>
+                  <tr v-if="Number(sale.TaxNet) > 0">
                     <td>{{$t('OrderTax')}}</td>
                     <td>
                       <span>{{currentUser.currency}} {{sale.TaxNet.toFixed(2)}} ({{formatNumber(sale.tax_rate,2)}} %)</span>
                     </td>
                   </tr>
-                  <tr>
+                  <tr v-if="Number(sale.discount) > 0">
                     <td>{{$t('Discount')}}</td>
                     <td>{{currentUser.currency}} {{sale.discount.toFixed(2)}}</td>
                   </tr>
-                  <tr>
+                  <tr v-if="Number(sale.shipping) > 0">
                     <td>{{$t('Shipping')}}</td>
                     <td>{{currentUser.currency}} {{sale.shipping.toFixed(2)}}</td>
                   </tr>
@@ -163,6 +192,26 @@
                       >{{currentUser.currency}} {{sale.paid_amount}}</span>
                     </td>
                   </tr>
+                  <tr v-if="Number(sale.returned_amount) > 0">
+                    <td>
+                      <span class="font-weight-bold text-danger">{{$t('Returned')}}</span>
+                    </td>
+                    <td>
+                      <span
+                        class="font-weight-bold text-danger"
+                      >- {{currentUser.currency}} {{sale.returned_amount}}</span>
+                    </td>
+                  </tr>
+                  <tr v-if="Number(sale.returned_amount) > 0">
+                    <td>
+                      <span class="font-weight-bold">{{$t('Net_Total')}}</span>
+                    </td>
+                    <td>
+                      <span
+                        class="font-weight-bold"
+                      >{{currentUser.currency}} {{sale.net_total}}</span>
+                    </td>
+                  </tr>
                   <tr>
                     <td>
                       <span class="font-weight-bold">{{$t('Due')}}</span>
@@ -170,7 +219,17 @@
                     <td>
                       <span
                         class="font-weight-bold"
-                      >{{currentUser.currency}} {{sale.due}}</span>
+                      >{{currentUser.currency}} {{Number(sale.returned_amount) > 0 ? sale.net_due : sale.due}}</span>
+                    </td>
+                  </tr>
+                  <tr v-if="Number(sale.refund_due) > 0">
+                    <td>
+                      <span class="font-weight-bold text-danger">{{$t('Refund_Due')}}</span>
+                    </td>
+                    <td>
+                      <span
+                        class="font-weight-bold text-danger"
+                      >{{currentUser.currency}} {{sale.refund_due}}</span>
                     </td>
                   </tr>
                 </tbody>
