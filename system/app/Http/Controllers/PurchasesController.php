@@ -200,6 +200,7 @@ class PurchasesController extends BaseController
             $order->save();
 
             $data = $request['details'];
+            $orderDetails = [];
             foreach ($data as $key => $value) {
                 $unit = Unit::where('id', $value['purchase_unit_id'])->first();
                 $orderDetails[] = [
@@ -1268,7 +1269,7 @@ class PurchasesController extends BaseController
          }
         //Tags
         $random_number = Str::random(10);
-        $invoice_url = url('/api/purchase_url/' . $request->id.'?'.$random_number);
+        $invoice_url = \App\utils\SignedLink::make('purchase_pdf/' . $request->id);
         $invoice_number = $purchase->Ref;
 
         $total_amount = $currency . ' '.number_format($purchase->GrandTotal, 2, '.', ',');
@@ -1330,7 +1331,7 @@ class PurchasesController extends BaseController
  
          //Tags
          $random_number = Str::random(10);
-         $invoice_url = url('/api/purchase_pdf/' . $request->id.'?'.$random_number);
+         $invoice_url = \App\utils\SignedLink::make('purchase_pdf/' . $request->id);
          $invoice_number = $purchase->Ref;
  
          $total_amount = $currency . ' '.number_format($purchase->GrandTotal, 2, '.', ',');

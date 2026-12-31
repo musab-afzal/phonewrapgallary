@@ -542,13 +542,21 @@ Route::middleware(['auth:api', 'Is_Active'])->group(function () {
     //-------------------------------  Print & PDF ------------------------\\
     //------------------------------------------------------------------\\
 
-    Route::get('sale_pdf/{id}', 'SalesController@Sale_PDF');
-    Route::get('quote_pdf/{id}', 'QuotationsController@Quotation_pdf');
-    Route::get('purchase_pdf/{id}', 'PurchasesController@Purchase_pdf');
-    Route::get('return_sale_pdf/{id}', 'SalesReturnController@Return_pdf');
-    Route::get('return_purchase_pdf/{id}', 'PurchasesReturnController@Return_pdf');
-    Route::get('payment_purchase_pdf/{id}', 'PaymentPurchasesController@Payment_purchase_pdf');
-    Route::get('payment_return_sale_pdf/{id}', 'PaymentSaleReturnsController@payment_return');
-    Route::get('payment_return_purchase_pdf/{id}', 'PaymentPurchaseReturnsController@payment_return');
-    Route::get('payment_sale_pdf/{id}', 'PaymentSalesController@payment_sale');
-    Route::get('sales_print_invoice/{id}', 'SalesController@Print_Invoice_POS');
+    // Open for a signed-in user, or through the signed link sent to a customer / supplier
+    // by email or SMS (see App\utils\SignedLink). Not open to anybody who guesses a number.
+    Route::middleware('signed_or_auth')->group(function () {
+        Route::get('sale_pdf/{id}', 'SalesController@Sale_PDF');
+        Route::get('quote_pdf/{id}', 'QuotationsController@Quotation_pdf');
+        Route::get('purchase_pdf/{id}', 'PurchasesController@Purchase_pdf');
+        Route::get('return_sale_pdf/{id}', 'SalesReturnController@Return_pdf');
+        Route::get('return_purchase_pdf/{id}', 'PurchasesReturnController@Return_pdf');
+        Route::get('payment_purchase_pdf/{id}', 'PaymentPurchasesController@Payment_purchase_pdf');
+        Route::get('payment_return_sale_pdf/{id}', 'PaymentSaleReturnsController@payment_return');
+        Route::get('payment_return_purchase_pdf/{id}', 'PaymentPurchaseReturnsController@payment_return');
+        Route::get('payment_sale_pdf/{id}', 'PaymentSalesController@payment_sale');
+    });
+
+    // the receipt data of the POS is only for the signed-in user
+    Route::middleware(['auth:api', 'Is_Active'])->group(function () {
+        Route::get('sales_print_invoice/{id}', 'SalesController@Print_Invoice_POS');
+    });

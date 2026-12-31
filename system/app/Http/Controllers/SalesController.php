@@ -217,6 +217,7 @@ class SalesController extends BaseController
             $order->save();
 
             $data = $request['details'];
+            $orderDetails = [];
             foreach ($data as $key => $value) {
                 $unit = Unit::where('id', $value['sale_unit_id'])
                     ->first();
@@ -364,7 +365,7 @@ class SalesController extends BaseController
                             $PaymentSale            = new PaymentSale();
                             $PaymentSale->sale_id   = $order->id;
                             $PaymentSale->Ref       = app('App\Http\Controllers\PaymentSalesController')->getNumberOrder();
-                            $PaymentSale->date      = Carbon::now();
+                            $PaymentSale->date      = $order->date; // paid on the day of the sale
                             $PaymentSale->Reglement = $request->payment['Reglement'];
                             $PaymentSale->montant   = $request['amount'];
                             $PaymentSale->change    = $request['change'];
@@ -388,7 +389,7 @@ class SalesController extends BaseController
                             PaymentSale::create([
                                 'sale_id' => $order->id,
                                 'Ref' => app('App\Http\Controllers\PaymentSalesController')->getNumberOrder(),
-                                'date' => Carbon::now(),
+                                'date' => $order->date,
                                 'Reglement' => $request->payment['Reglement'],
                                 'montant' => $request['amount'],
                                 'change' => $request['change'],
@@ -1634,8 +1635,8 @@ class SalesController extends BaseController
             $data['quantity'] = $detail->quantity;
             $data['sale_quantity'] = $detail->quantity;
             $data['product_id'] = $detail->product_id;
-            $data['unitSale'] = $unit->ShortName;
-            $data['sale_unit_id'] = $unit->id;
+            $data['unitSale'] = $unit ? $unit->ShortName : '';
+            $data['sale_unit_id'] = $unit ? $unit->id : '';
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
 
@@ -1704,7 +1705,7 @@ class SalesController extends BaseController
   
           //Tags
           $random_number = Str::random(10);
-          $invoice_url = url('/api/sale_pdf/' . $request->id.'?'.$random_number);
+          $invoice_url = \App\utils\SignedLink::make('sale_pdf/' . $request->id);
           $invoice_number = $sale->Ref;
   
           $total_amount = $currency .' '.number_format($sale->GrandTotal, 2, '.', ',');
@@ -1769,7 +1770,7 @@ class SalesController extends BaseController
  
          //Tags
          $random_number = Str::random(10);
-         $invoice_url = url('/api/sale_pdf/' . $request->id.'?'.$random_number);
+         $invoice_url = \App\utils\SignedLink::make('sale_pdf/' . $request->id);
          $invoice_number = $sale->Ref;
  
          $total_amount = $currency.' '.number_format($sale->GrandTotal, 2, '.', ',');

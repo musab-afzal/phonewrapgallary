@@ -238,12 +238,12 @@
                     :options="
                           [
                           {label: 'Cash', value: 'Cash'},
-                          {label: 'credit card', value: 'credit card'},
+                          {label: 'Credit card', value: 'credit card'},
                           {label: 'TPE', value: 'tpe'},
-                          {label: 'cheque', value: 'cheque'},
+                          {label: 'Cheque', value: 'cheque'},
                           {label: 'Western Union', value: 'Western Union'},
-                          {label: 'bank transfer', value: 'bank transfer'},
-                          {label: 'other', value: 'other'},
+                          {label: 'Bank transfer', value: 'bank transfer'},
+                          {label: 'Other', value: 'other'},
                           ]"
                   ></v-select>
                   <b-form-invalid-feedback>{{ errors[0] }}</b-form-invalid-feedback>
@@ -321,12 +321,12 @@
                     :options="
                           [
                           {label: 'Cash', value: 'Cash'},
-                          {label: 'credit card', value: 'credit card'},
+                          {label: 'Credit card', value: 'credit card'},
                           {label: 'TPE', value: 'tpe'},
-                          {label: 'cheque', value: 'cheque'},
+                          {label: 'Cheque', value: 'cheque'},
                           {label: 'Western Union', value: 'Western Union'},
-                          {label: 'bank transfer', value: 'bank transfer'},
-                          {label: 'other', value: 'other'},
+                          {label: 'Bank transfer', value: 'bank transfer'},
+                          {label: 'Other', value: 'other'},
                           ]"
                   ></v-select>
                   <b-form-invalid-feedback>{{ errors[0] }}</b-form-invalid-feedback>

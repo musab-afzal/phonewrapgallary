@@ -409,6 +409,7 @@ export default {
     },
     label(value) {
       if (!value) return "-";
+      if (value === "cod") return "COD";
       return value
         .split("_")
         .map(w => w.charAt(0).toUpperCase() + w.slice(1))

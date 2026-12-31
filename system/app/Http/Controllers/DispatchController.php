@@ -228,7 +228,7 @@ class DispatchController extends BaseController
 
     protected function nextDispatchNumber()
     {
-        $last = Dispatch::withTrashed()->orderByDesc('id')->lockForUpdate()->first();
+        $last = Dispatch::withoutGlobalScopes()->orderByDesc('id')->lockForUpdate()->first();
         if ($last && preg_match('/_(\d+)$/', $last->dispatch_number, $m)) {
             return 'DSP_' . ((int) $m[1] + 1);
         }

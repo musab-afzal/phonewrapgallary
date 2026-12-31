@@ -104,7 +104,7 @@
                       <td><span>{{detail.code}} ({{detail.name}})</span>
                         <p v-show="detail.is_imei && detail.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail.imei_number}}</p>
                       </td>
-                      <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost ,3)}}</td>
+                      <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost, 2)}}</td>
                       <td>{{formatNumber(detail.quantity,2)}} {{detail.unit_purchase}}</td>
                       <td>{{currentUser.currency}} {{formatNumber(detail.cost,2)}}</td>
                       <td>{{currentUser.currency}} {{formatNumber(detail.DiscountNet,2)}}</td>
@@ -123,7 +123,7 @@
                       <span>{{$t('OrderTax')}}</span>
                     </td>
                     <td>
-                      <span>{{currentUser.currency}} {{purchase_return.TaxNet.toFixed(2)}} ({{formatNumber(purchase_return.tax_rate,2)}} %)</span>
+                      <span>{{currentUser.currency}} {{Number(purchase_return.TaxNet || 0).toFixed(2)}} ({{formatNumber(purchase_return.tax_rate,2)}} %)</span>
                     </td>
                   </tr>
                   <tr>
@@ -131,7 +131,7 @@
                       <span>{{$t('Discount')}}</span>
                     </td>
                     <td>
-                      <span>{{currentUser.currency}} {{purchase_return.discount.toFixed(2)}}</span>
+                      <span>{{currentUser.currency}} {{Number(purchase_return.discount || 0).toFixed(2)}}</span>
                     </td>
                   </tr>
                   <tr>
@@ -139,7 +139,7 @@
                       <span>{{$t('Shipping')}}</span>
                     </td>
                     <td>
-                      <span>{{currentUser.currency}} {{purchase_return.shipping.toFixed(2)}}</span>
+                      <span>{{currentUser.currency}} {{Number(purchase_return.shipping || 0).toFixed(2)}}</span>
                     </td>
                   </tr>
                   <tr>

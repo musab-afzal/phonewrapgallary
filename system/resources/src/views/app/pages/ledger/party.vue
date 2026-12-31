@@ -260,7 +260,7 @@
                   </td>
                   <td class="text-right align-middle">{{ money(lineTotal(line)) }}</td>
                   <td class="text-right align-middle">
-                    <b-button size="sm" variant="outline-danger" :title="$t('Delete.confirmButtonText')" @click="entry.items.splice(index, 1)">
+                    <b-button size="sm" variant="outline-danger" :title="$t('Del')" @click="entry.items.splice(index, 1)">
                       <i class="i-Close-Window"></i>
                     </b-button>
                   </td>

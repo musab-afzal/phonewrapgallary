@@ -809,7 +809,7 @@ class ManualOrderController extends BaseController
 
     protected function nextOrderNumber()
     {
-        $last = ManualOrder::withTrashed()->orderByDesc('id')->lockForUpdate()->first();
+        $last = ManualOrder::withoutGlobalScopes()->orderByDesc('id')->lockForUpdate()->first();
         if ($last && preg_match('/_(\d+)$/', $last->order_number, $m)) {
             return 'MO_' . ((int) $m[1] + 1);
         }
@@ -818,7 +818,7 @@ class ManualOrderController extends BaseController
 
     protected function peekNextOrderNumber()
     {
-        $last = ManualOrder::withTrashed()->orderByDesc('id')->first();
+        $last = ManualOrder::withoutGlobalScopes()->orderByDesc('id')->first();
         if ($last && preg_match('/_(\d+)$/', $last->order_number, $m)) {
             return 'MO_' . ((int) $m[1] + 1);
         }

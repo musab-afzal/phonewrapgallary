@@ -177,6 +177,7 @@ class QuotationsController extends BaseController
 
             $data = $request['details'];
 
+            $orderDetails = [];
             foreach ($data as $key => $value) {
                 $unit = Unit::where('id', $value['sale_unit_id'])->first();
 
@@ -804,7 +805,7 @@ class QuotationsController extends BaseController
  
          //Tags
          $random_number = Str::random(10);
-         $quotation_url = url('/api/quote_pdf/' . $request->id.'?'.$random_number);
+         $quotation_url = \App\utils\SignedLink::make('quote_pdf/' . $request->id);
          $quotation_number = $quotation->Ref;
  
          $total_amount = $currency .' '.number_format($quotation->GrandTotal, 2, '.', ',');
@@ -862,7 +863,7 @@ class QuotationsController extends BaseController
 
         //Tags
         $random_number = Str::random(10);
-        $quotation_url = url('/api/quote_pdf/' . $request->id.'?'.$random_number);
+        $quotation_url = \App\utils\SignedLink::make('quote_pdf/' . $request->id);
         $quotation_number = $quotation->Ref;
 
         $total_amount = $currency .' '.number_format($quotation->GrandTotal, 2, '.', ',');

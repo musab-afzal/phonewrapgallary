@@ -531,6 +531,7 @@ class ProductsController extends BaseController
 
                 if ($request['images']) {
                     $files = $request['images'];
+                    $images = [];
                     foreach ($files as $file) {
                         $fileData = ImageResize::createFromString(base64_decode(preg_replace('#^data:image/\w+;base64,#i', '', $file['path'])));
                         $fileData->resize(200, 200);
@@ -551,6 +552,7 @@ class ProductsController extends BaseController
                if ($request['type'] == 'is_variant') {
                     $variants = json_decode($request->variants);
 
+                    $Product_variants_data = [];
                     foreach ($variants as $variant) {
                         $Product_variants_data[] = [
                             'product_id' => $Product->id,
@@ -569,6 +571,7 @@ class ProductsController extends BaseController
                     $Product_variants = ProductVariant::where('product_id', $Product->id)
                         ->where('deleted_at', null)
                         ->get();
+                    $product_warehouse = [];
                     foreach ($warehouses as $warehouse) {
                         if ($request['is_variant'] == 'true') {
                             foreach ($Product_variants as $product_variant) {
@@ -875,6 +878,7 @@ class ProductsController extends BaseController
                             }
                         }
 
+                        $old_variants_id = [];
                         foreach ($oldVariants as $key => $value) {
                             $old_variants_id[] = $value->id;
 
@@ -1039,6 +1043,7 @@ class ProductsController extends BaseController
                         }
                     }
                     $files = $request['images'];
+                    $images = [];
                     foreach ($files as $file) {
                         $fileData = ImageResize::createFromString(base64_decode(preg_replace('#^data:image/\w+;base64,#i', '', $file['path'])));
                         $fileData->resize(200, 200);

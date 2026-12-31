@@ -143,6 +143,7 @@
             <b-form-group :label="$t('Paper_size')">
               <v-select
                 v-model="paper_size"
+                :clearable="false"
                 @input="Selected_Paper_size"
                 :reduce="label => label.value"
                 :placeholder="$t('Paper_size')"
@@ -250,12 +251,13 @@ export default {
         qte: 10
       },
       count: "",
-      paper_size:"",
-      sheets:'',
-      total_a4:'',
-      class_sheet:'',
-      class_type_page:'',
-      rest:'',     
+      // a paper size is always selected, so "Update" works straight away
+      paper_size:"style40",
+      sheets:40,
+      total_a4:0,
+      class_sheet:'style40',
+      class_type_page:'barcodea4',
+      rest:0,     
       warehouses: [],
       submitStatus: null,
       products: [],
@@ -281,8 +283,11 @@ export default {
 
   methods: {
     Per_Page(){
-      this.total_a4 = parseInt(this.barcode.qte/this.sheets);
-      this.rest = this.barcode.qte%this.sheets;
+      // labels per sheet and number of labels must be real numbers, or the sheet cannot be drawn
+      const perSheet = parseInt(this.sheets, 10) > 0 ? parseInt(this.sheets, 10) : 40;
+      const labels = Math.max(0, parseInt(this.barcode.qte, 10) || 0);
+      this.total_a4 = Math.floor(labels / perSheet);
+      this.rest = labels % perSheet;
     },
  //---------------------- Event Selected_Paper_size------------------------------\\
     Selected_Paper_size(value) {

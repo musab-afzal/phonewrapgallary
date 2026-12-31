@@ -825,6 +825,30 @@ export default {
 </script>
 
 <style lang="scss">
+/* amounts: text colour only (the theme's .red / .green swatches would fill the background) */
+.record-book-amount {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.record-book-amount.red,
+.record-book-summary-card .red {
+  color: #dc2626;
+  background: transparent;
+}
+
+.record-book-amount.green,
+.record-book-summary-card .green {
+  color: #16a34a;
+  background: transparent;
+}
+
+.record-book-amount.settled,
+.record-book-summary-card .settled {
+  color: #4b5563;
+  background: transparent;
+}
+
 .record-book-customer-header {
   display: grid;
   grid-template-columns: minmax(280px, 0.8fr) 1.2fr;

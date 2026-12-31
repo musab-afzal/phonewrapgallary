@@ -112,7 +112,7 @@
                       <td><span>{{detail.code}} ({{detail.name}})</span>
                         <p v-show="detail.is_imei && detail.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail.imei_number}}</p>
                       </td>
-                      <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost,3)}}</td>
+                      <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost, 2)}}</td>
                       <td>{{formatNumber(detail.quantity,2)}} {{detail.unit_purchase}}</td>
                       <td>{{currentUser.currency}} {{formatNumber(detail.cost,2)}}</td>
                       <td>{{currentUser.currency}} {{formatNumber(detail.DiscountNet,2)}}</td>
@@ -129,16 +129,16 @@
                   <tr>
                     <td class="bold">{{$t('OrderTax')}}</td>
                     <td>
-                      <span>{{currentUser.currency}} {{purchase.TaxNet.toFixed(2)}} ({{formatNumber(purchase.tax_rate,2)}} %)</span>
+                      <span>{{currentUser.currency}} {{Number(purchase.TaxNet || 0).toFixed(2)}} ({{formatNumber(purchase.tax_rate,2)}} %)</span>
                     </td>
                   </tr>
                   <tr>
                     <td class="bold">{{$t('Discount')}}</td>
-                    <td>{{currentUser.currency}} {{purchase.discount.toFixed(2)}}</td>
+                    <td>{{currentUser.currency}} {{Number(purchase.discount || 0).toFixed(2)}}</td>
                   </tr>
                   <tr>
                     <td class="bold">{{$t('Shipping')}}</td>
-                    <td>{{currentUser.currency}} {{purchase.shipping.toFixed(2)}}</td>
+                    <td>{{currentUser.currency}} {{Number(purchase.shipping || 0).toFixed(2)}}</td>
                   </tr>
                   <tr>
                     <td>

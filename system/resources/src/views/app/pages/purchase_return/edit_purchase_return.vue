@@ -53,8 +53,8 @@
                         :placeholder="$t('Choose_Status')"
                         :options="
                             [
-                              {label: 'completed', value: 'completed'},
-                              {label: 'pending', value: 'pending'},
+                              {label: 'Completed', value: 'completed'},
+                              {label: 'Pending', value: 'pending'},
                             ]"
                       ></v-select>
                       <b-form-invalid-feedback>{{ errors[0] }}</b-form-invalid-feedback>
@@ -97,7 +97,7 @@
                             <br>
                             <span class="badge badge-success">{{detail.name}}</span>
                           </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost, 3)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost, 2)}}</td>
                           <td>
                             <span
                               class="badge badge-outline-warning"
@@ -149,16 +149,16 @@
                       <tr>
                         <td class="bold">{{$t('OrderTax')}}</td>
                         <td>
-                          <span>{{currentUser.currency}} {{purchase_return.TaxNet.toFixed(2)}} ({{formatNumber(purchase_return.tax_rate ,2)}} %)</span>
+                          <span>{{currentUser.currency}} {{Number(purchase_return.TaxNet || 0).toFixed(2)}} ({{formatNumber(purchase_return.tax_rate ,2)}} %)</span>
                         </td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Discount')}}</td>
-                        <td>{{currentUser.currency}} {{purchase_return.discount.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(purchase_return.discount || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Shipping')}}</td>
-                        <td>{{currentUser.currency}} {{purchase_return.shipping.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(purchase_return.shipping || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td>

@@ -194,6 +194,7 @@ class SalesReturnController extends BaseController
             $order->save();
 
             $data = $request['details'];
+            $orderDetails = [];
             foreach ($data as $key => $value) {
                 $unit = Unit::where('id', $value['sale_unit_id'])->first();
 

@@ -121,7 +121,7 @@
                             <span class="badge badge-success">{{detail.name}}</span>
                            
                           </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_price, 3)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_price, 2)}}</td>
                           <td>
                             <span class="badge badge-warning" v-if="detail.product_type == 'is_service'">----</span>
                             <span class="badge badge-warning" v-else>{{detail.stock}} {{detail.unitSale}}</span>
@@ -172,16 +172,16 @@
                       <tr>
                         <td class="bold">{{$t('OrderTax')}}</td>
                         <td>
-                          <span>{{currentUser.currency}} {{sale.TaxNet.toFixed(2)}} ({{formatNumber(sale.tax_rate ,2)}} %)</span>
+                          <span>{{currentUser.currency}} {{Number(sale.TaxNet || 0).toFixed(2)}} ({{formatNumber(sale.tax_rate ,2)}} %)</span>
                         </td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Discount')}}</td>
-                        <td>{{currentUser.currency}} {{sale.discount.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(sale.discount || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Shipping')}}</td>
-                        <td>{{currentUser.currency}} {{sale.shipping.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(sale.shipping || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td>
@@ -281,9 +281,9 @@
                         :placeholder="$t('Choose_Status')"
                         :options="
                                 [
-                                  {label: 'completed', value: 'completed'},
+                                  {label: 'Completed', value: 'completed'},
                                   {label: 'Pending', value: 'pending'},
-                                  {label: 'ordered', value: 'ordered'}
+                                  {label: 'Ordered', value: 'ordered'}
                                 ]"
                       ></v-select>
                       <b-form-invalid-feedback>{{ errors[0] }}</b-form-invalid-feedback>

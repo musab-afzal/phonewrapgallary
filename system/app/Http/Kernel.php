@@ -55,6 +55,7 @@ class Kernel extends HttpKernel
 
         'api' => [
             // 'throttle:api',
+            \App\Http\Middleware\SafeSort::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ],
     ];
@@ -79,5 +80,6 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'Is_Active' => \App\Http\Middleware\Is_Active::class,
         'feature' => \App\Http\Middleware\EnsureFeatureEnabled::class,
+        'signed_or_auth' => \App\Http\Middleware\SignedOrAuthenticated::class,
     ];
 }

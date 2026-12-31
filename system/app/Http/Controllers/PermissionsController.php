@@ -75,6 +75,7 @@ class PermissionsController extends BaseController
                 $role->permissions()->detach();
                 $permissions = $request->permissions;
 
+                $data = [];
                 foreach ($permissions as $permission_slug) {
                     $perm = Permission::firstOrCreate(['name' => $permission_slug]);
                     $data[] = $perm->id;
@@ -123,6 +124,7 @@ class PermissionsController extends BaseController
                 $role->permissions()->detach();
                 $permissions = $request->permissions;
 
+                $data = [];
                 foreach ($permissions as $permission_slug) {
 
                     //get the permission object by name

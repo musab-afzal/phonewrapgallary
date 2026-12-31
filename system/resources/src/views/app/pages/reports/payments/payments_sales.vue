@@ -111,12 +111,12 @@
                 :options="
                           [
                           {label: 'Cash', value: 'Cash'},
-                          {label: 'cheque', value: 'cheque'},
+                          {label: 'Cheque', value: 'cheque'},
                           {label: 'TPE', value: 'tpe'},
                           {label: 'Western Union', value: 'Western Union'},
-                          {label: 'bank transfer', value: 'bank transfer'},
-                          {label: 'credit card', value: 'credit card'},
-                          {label: 'other', value: 'other'},
+                          {label: 'Bank transfer', value: 'bank transfer'},
+                          {label: 'Credit card', value: 'credit card'},
+                          {label: 'Other', value: 'other'},
                           ]"
               ></v-select>
             </b-form-group>

@@ -43,6 +43,7 @@ class HolidayController extends Controller
             ->orderBy($order, $dir)
             ->get();
 
+        $data = [];
         foreach ($holidays as $holiday) {
 
             $item['id'] = $holiday->id;

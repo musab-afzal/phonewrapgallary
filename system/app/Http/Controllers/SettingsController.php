@@ -90,30 +90,46 @@ class SettingsController extends Controller
             $quotation_with_stock = 0;
         }
 
+        // an empty box of the form arrives as the text "null": save it as empty, not as that word
+        $text = function ($key) use ($request) {
+            $value = $request[$key];
+
+            return ($value === 'null' || $value === 'undefined') ? null : $value;
+        };
+
         Setting::whereId($id)->update([
             'currency_id' => $currency,
             'client_id' => $client,
             'warehouse_id' => $warehouse,
-            'email' => $request['email'],
+            'email' => $text('email'),
             'default_language' =>  $default_language,
-            'CompanyName' => $request['CompanyName'],
-            'CompanyPhone' => $request['CompanyPhone'],
-            'CompanyAdress' => $request['CompanyAdress'],
-            'footer' => $request['footer'],
-            'developed_by' => $request['developed_by'],
+            'CompanyName' => $text('CompanyName'),
+            'CompanyPhone' => $text('CompanyPhone'),
+            'CompanyAdress' => $text('CompanyAdress'),
+            'footer' => $text('footer'),
+            'developed_by' => $text('developed_by'),
             'is_invoice_footer' => $is_invoice_footer,
             'quotation_with_stock' => $quotation_with_stock,
-            'invoice_footer' => $request['invoice_footer'],
+            'invoice_footer' => $text('invoice_footer'),
             'sms_gateway' => $sms_gateway,
             'logo' => $filename,
         ]);
 
-        $this->setEnvironmentValue([
-            'APP_TIMEZONE' => $request['timezone'] !== null?'"' . $request['timezone'] . '"':'"UTC"',
-        ]);
+        // The time zone lives in the .env file. Only touch that file (and the config cache)
+        // when the time zone really changed, not on every save of this form.
+        $timezone = $request['timezone'] !== null && $request['timezone'] !== '' && $request['timezone'] !== 'null'
+            ? $request['timezone']
+            : 'UTC';
+        $currentTimezone = env('APP_TIMEZONE') == null ? 'UTC' : env('APP_TIMEZONE');
 
-        Artisan::call('config:cache');
-        Artisan::call('config:clear');
+        if ($timezone !== $currentTimezone) {
+            $this->setEnvironmentValue([
+                'APP_TIMEZONE' => '"' . $timezone . '"',
+            ]);
+
+            Artisan::call('config:cache');
+            Artisan::call('config:clear');
+        }
 
         return response()->json(['success' => true]);
     }
@@ -346,30 +362,29 @@ class SettingsController extends Controller
     {
         $envFile = app()->environmentFilePath();
         $str = file_get_contents($envFile);
-        $str .= "\r\n";
-        if (count($values) > 0) {
-            foreach ($values as $envKey => $envValue) {
-    
-                $keyPosition = strpos($str, "$envKey=");
-                $endOfLinePosition = strpos($str, "\n", $keyPosition);
-                $oldLine = substr($str, $keyPosition, $endOfLinePosition - $keyPosition);
-    
-                if (is_bool($keyPosition) && $keyPosition === false) {
-                    // variable doesnot exist
-                    $str .= "$envKey=$envValue";
-                    $str .= "\r\n";
-                } else {
-                    // variable exist                    
-                    $str = str_replace($oldLine, "$envKey=$envValue", $str);
-                }            
-            }
-        }
-    
-        $str = substr($str, 0, -1);
-        if (!file_put_contents($envFile, $str)) {
+        if ($str === false) {
             return false;
         }
-    
+
+        foreach ($values as $envKey => $envValue) {
+            $line = $envKey . '=' . $envValue;
+            // the whole "KEY=..." line, wherever it is; every other line stays exactly as it was
+            $pattern = '/^' . preg_quote($envKey, '/') . '=[^\r\n]*/m';
+
+            if (preg_match($pattern, $str)) {
+                $str = preg_replace_callback($pattern, function () use ($line) {
+                    return $line;
+                }, $str, 1);
+            } else {
+                // variable does not exist yet: add it on a new line at the end
+                $str = rtrim($str, "\r\n") . PHP_EOL . $line . PHP_EOL;
+            }
+        }
+
+        if (file_put_contents($envFile, $str) === false) {
+            return false;
+        }
+
         app()->loadEnvironmentFrom($envFile);    
     
         return true;

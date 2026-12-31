@@ -116,7 +116,7 @@
                             <span class="badge badge-success">{{detail.name}}</span>
                             <i @click="Modal_Updat_Detail(detail)" class="i-Edit"></i>
                           </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost, 3)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost, 2)}}</td>
                           <td>
                             <span
                               class="badge badge-outline-warning"
@@ -169,16 +169,16 @@
                       <tr>
                         <td class="bold">{{$t('OrderTax')}}</td>
                         <td>
-                          <span>{{currentUser.currency}} {{transfer.TaxNet.toFixed(2)}} ({{formatNumber(transfer.tax_rate ,2)}} %)</span>
+                          <span>{{currentUser.currency}} {{Number(transfer.TaxNet || 0).toFixed(2)}} ({{formatNumber(transfer.tax_rate ,2)}} %)</span>
                         </td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Discount')}}</td>
-                        <td>{{currentUser.currency}} {{transfer.discount.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(transfer.discount || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Shipping')}}</td>
-                        <td>{{currentUser.currency}} {{transfer.shipping.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(transfer.shipping || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td>

@@ -119,7 +119,7 @@
                             <br>
                             <span class="badge badge-success">{{detail.name}}</span>
                           </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost, 3)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost, 2)}}</td>
                           <td>
                             <span
                               class="badge badge-outline-warning"
@@ -170,16 +170,16 @@
                       <tr>
                         <td class="bold">{{$t('OrderTax')}}</td>
                         <td>
-                          <span>{{currentUser.currency}} {{purchase.TaxNet.toFixed(2)}} ({{formatNumber(purchase.tax_rate ,2)}} %)</span>
+                          <span>{{currentUser.currency}} {{Number(purchase.TaxNet || 0).toFixed(2)}} ({{formatNumber(purchase.tax_rate ,2)}} %)</span>
                         </td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Discount')}}</td>
-                        <td>{{currentUser.currency}} {{purchase.discount.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(purchase.discount || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Shipping')}}</td>
-                        <td>{{currentUser.currency}} {{purchase.shipping.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(purchase.shipping || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td>
@@ -279,9 +279,9 @@
                         :placeholder="$t('Choose_Status')"
                         :options="
                             [
-                              {label: 'received', value: 'received'},
-                              {label: 'pending', value: 'pending'},
-                               {label: 'ordered', value: 'ordered'}
+                              {label: 'Received', value: 'received'},
+                              {label: 'Pending', value: 'pending'},
+                               {label: 'Ordered', value: 'ordered'}
                             ]"
                       ></v-select>
                       <b-form-invalid-feedback>{{ errors[0] }}</b-form-invalid-feedback>

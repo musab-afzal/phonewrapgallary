@@ -994,20 +994,20 @@
                           {{$t('OrderTax')}}
                           <span
                             class="font-weight-bold"
-                          >{{currentUser.currency}} {{sale.TaxNet.toFixed(2)}} ({{sale.tax_rate}} %)</span>
+                          >{{currentUser.currency}} {{Number(sale.TaxNet || 0).toFixed(2)}} ({{sale.tax_rate}} %)</span>
                         </b-list-group-item>
                         <b-list-group-item class="d-flex justify-content-between align-items-center">
                           {{$t('Discount')}}
                           <span
                             class="font-weight-bold"
-                          >{{currentUser.currency}} {{sale.discount.toFixed(2)}}</span>
+                          >{{currentUser.currency}} {{Number(sale.discount || 0).toFixed(2)}}</span>
                         </b-list-group-item>
 
                         <b-list-group-item class="d-flex justify-content-between align-items-center">
                           {{$t('Shipping')}}
                           <span
                             class="font-weight-bold"
-                          >{{currentUser.currency}} {{sale.shipping.toFixed(2)}}</span>
+                          >{{currentUser.currency}} {{Number(sale.shipping || 0).toFixed(2)}}</span>
                         </b-list-group-item>
 
                         <b-list-group-item class="d-flex justify-content-between align-items-center">
@@ -1036,12 +1036,12 @@
                           :options="
                             [
                             {label: 'Cash', value: 'Cash'},
-                            {label: 'credit card', value: 'credit card'},
+                            {label: 'Credit card', value: 'credit card'},
                             {label: 'TPE', value: 'tpe'},
-                            {label: 'cheque', value: 'cheque'},
+                            {label: 'Cheque', value: 'cheque'},
                             {label: 'Western Union', value: 'Western Union'},
-                            {label: 'bank transfer', value: 'bank transfer'},
-                            {label: 'other', value: 'other'},
+                            {label: 'Bank transfer', value: 'bank transfer'},
+                            {label: 'Other', value: 'other'},
                             ]"
                         ></v-select>
                         <b-form-invalid-feedback>{{ errors[0] }}</b-form-invalid-feedback>

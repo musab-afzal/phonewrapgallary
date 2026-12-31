@@ -62,6 +62,7 @@ class ReportController extends BaseController
             ->take(5)
             ->get();
 
+        $data = [];
         foreach ($Sales as $Sale) {
 
             $item['Ref'] = $Sale['Ref'];

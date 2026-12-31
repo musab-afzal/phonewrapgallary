@@ -186,6 +186,7 @@ class PurchasesReturnController extends BaseController
             $order->save();
 
             $data = $request['details'];
+            $orderDetails = [];
             foreach ($data as $key => $value) {
                 $unit = Unit::where('id', $value['purchase_unit_id'])->first();
                 $orderDetails[] = [

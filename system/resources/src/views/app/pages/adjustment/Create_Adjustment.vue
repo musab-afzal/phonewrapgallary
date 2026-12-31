@@ -92,7 +92,7 @@
                         <tr v-for="detail in details" :key="detail.detail_id">
                           <td>{{detail.detail_id}}</td>
                           <td>{{detail.code}}</td>
-                          <td>({{detail.name}})</td>
+                          <td>{{detail.name}}</td>
                           <td>
                             <span
                               class="badge badge-outline-warning"

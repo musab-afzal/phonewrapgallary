@@ -807,3 +807,68 @@ $pos-line: #ece7f6;
     margin: 0;
   }
 }
+
+/* Product search box on the order forms (sale, quotation, transfer, adjustment, labels).
+   The rules above only cover the POS screen (#pos); without these the box on the other
+   pages was a tiny unstyled field and its result list pushed the page down. */
+.autocomplete {
+  position: relative;
+}
+
+.autocomplete .autocomplete-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px 10px 44px;
+  border: 1px solid #ced4da;
+  border-radius: 8px;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%239089a3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 14px center;
+  color: #111827;
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.autocomplete .autocomplete-input:focus {
+  outline: none;
+  border-color: $primary;
+  box-shadow: 0 0 0 3px rgba($primary, 0.15);
+}
+
+.autocomplete .autocomplete-input::placeholder {
+  color: #9089a3;
+}
+
+.autocomplete .autocomplete-result-list {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 320px;
+  padding: 6px;
+  margin: 0;
+  list-style: none;
+  overflow: auto;
+  border: 1px solid #ded8eb;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 18px 40px rgba(23, 19, 33, 0.16);
+}
+
+.autocomplete .autocomplete-result-list:empty {
+  display: none;
+}
+
+.autocomplete .autocomplete-result {
+  padding: 9px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #453f52;
+}
+
+.autocomplete .autocomplete-result:hover,
+.autocomplete .autocomplete-result:focus {
+  background: rgba($primary, 0.09);
+  color: $primary;
+}

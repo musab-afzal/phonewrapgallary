@@ -209,9 +209,9 @@ class EmployeesController extends Controller
          $this->validate($request, [
             'firstname'      => 'required|string',
             'lastname'       => 'required|string',
-            'country'        => 'required|string',
+            'country'        => 'nullable|string',
             'gender'         => 'required',
-            'phone'          => 'required',
+            'phone'          => 'nullable',
             'total_leave'    => 'required|numeric|min:0',
             'company_id'     => 'required',
             'department_id'  => 'required',

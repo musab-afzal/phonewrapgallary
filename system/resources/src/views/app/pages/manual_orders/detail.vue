@@ -310,6 +310,12 @@ export default {
   computed: {
     ...mapGetters(["currentUserPermissions", "currentUser"])
   },
+  watch: {
+    // "Duplicate Order" opens the copy on this same page: load the order of the new address
+    "$route.params.id"() {
+      this.fetchOrder();
+    }
+  },
   created() {
     this.fetchOrder();
   },
@@ -529,6 +535,7 @@ export default {
     },
     label(value) {
       if (!value) return "-";
+      if (value === "cod") return "COD";
       return ("" + value).split("_").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
     },
     formatDate(value) {

@@ -119,6 +119,7 @@ class AdjustmentController extends BaseController
 
             $data = $request['details'];
             $i = 0;
+            $orderDetails = [];
             foreach ($data as $key => $value) {
                 $orderDetails[] = [
                     'adjustment_id' => $order->id,

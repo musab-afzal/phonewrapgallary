@@ -1144,19 +1144,23 @@ button.record-book-summary-card {
   white-space: nowrap;
 }
 
+/* the theme has its own .red / .green colour swatches with a filled background: keep only the text colour here */
 .record-book-amount.red,
 .record-book-summary-card .red {
   color: #dc2626;
+  background: transparent;
 }
 
 .record-book-amount.green,
 .record-book-summary-card .green {
   color: #16a34a;
+  background: transparent;
 }
 
 .record-book-amount.settled,
 .record-book-summary-card .settled {
   color: #4b5563;
+  background: transparent;
 }
 
 .record-book-badge {

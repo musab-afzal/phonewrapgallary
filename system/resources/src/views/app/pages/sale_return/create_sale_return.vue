@@ -96,7 +96,7 @@
                             <span class="badge badge-success">{{detail.name}}</span>
                             
                           </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_price, 3)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_price, 2)}}</td>
                           <td>
                             <span
                               class="badge badge-outline-warning"
@@ -144,16 +144,16 @@
                       <tr>
                         <td class="bold">{{$t('OrderTax')}}</td>
                         <td>
-                          <span>{{currentUser.currency}} {{sale_return.TaxNet.toFixed(2)}} ({{formatNumber(sale_return.tax_rate ,2)}} %)</span>
+                          <span>{{currentUser.currency}} {{Number(sale_return.TaxNet || 0).toFixed(2)}} ({{formatNumber(sale_return.tax_rate ,2)}} %)</span>
                         </td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Discount')}}</td>
-                        <td>{{currentUser.currency}} {{sale_return.discount.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(sale_return.discount || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Shipping')}}</td>
-                        <td>{{currentUser.currency}} {{sale_return.shipping.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(sale_return.shipping || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td>

@@ -119,7 +119,7 @@
                             <br>
                             <span class="badge badge-success">{{detail.name}}</span>
                           </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_price, 3)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_price, 2)}}</td>
                           <td>
                             <span class="badge badge-warning" v-if="detail.product_type == 'is_service'">----</span>
                             <span class="badge badge-warning" v-else>{{detail.stock}} {{detail.unitSale}}</span>
@@ -170,16 +170,16 @@
                       <tr>
                         <td class="bold">{{$t('OrderTax')}}</td>
                         <td>
-                          <span>{{currentUser.currency}} {{quote.TaxNet.toFixed(2)}} ({{formatNumber(quote.tax_rate ,2)}} %)</span>
+                          <span>{{currentUser.currency}} {{Number(quote.TaxNet || 0).toFixed(2)}} ({{formatNumber(quote.tax_rate ,2)}} %)</span>
                         </td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Discount')}}</td>
-                        <td>{{currentUser.currency}} {{quote.discount.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(quote.discount || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Shipping')}}</td>
-                        <td>{{currentUser.currency}} {{quote.shipping.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{Number(quote.shipping || 0).toFixed(2)}}</td>
                       </tr>
                       <tr>
                         <td>

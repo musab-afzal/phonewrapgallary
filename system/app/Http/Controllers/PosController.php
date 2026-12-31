@@ -66,6 +66,7 @@ class PosController extends BaseController
 
             $data = $request['details'];
             $custom_product_id = null;
+            $orderDetails = [];
             foreach ($data as $key => $value) {
 
                 // Custom item typed in at the POS (name + amount, not in the product list):

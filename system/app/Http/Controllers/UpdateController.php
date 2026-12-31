@@ -43,16 +43,30 @@ class UpdateController extends Controller
     public function check()
     {
         $lastVersionInfo = $this->getLastVersion();
-        if( version_compare($lastVersionInfo['version'], $this->getCurrentVersion(), ">") )
+        if ($lastVersionInfo && version_compare($lastVersionInfo['version'], $this->getCurrentVersion(), ">"))
             return $lastVersionInfo['version'];
 
         return '';
     }
 
+    /*
+    * Ask the update server for the newest version number.
+    * The server is optional: when it cannot be reached (no internet, blocked, moved)
+    * this returns null and the page simply shows "no update" instead of failing.
+    */
     private function getLastVersion(){
-        $content = file_get_contents('https://update-stocky.ui-lib.com/stocky_version.json');
-        $content = json_decode($content, true);
-        return $content;
+        try {
+            $context = stream_context_create([
+                'http' => ['timeout' => 5],
+                'https' => ['timeout' => 5],
+            ]);
+            $content = @file_get_contents('https://update-stocky.ui-lib.com/stocky_version.json', false, $context);
+            $content = $content ? json_decode($content, true) : null;
+        } catch (\Throwable $e) {
+            $content = null;
+        }
+
+        return is_array($content) && isset($content['version']) ? $content : null;
     }
 
     

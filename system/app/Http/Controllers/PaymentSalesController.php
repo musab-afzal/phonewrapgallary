@@ -138,6 +138,16 @@ class PaymentSalesController extends BaseController
             $view_records = Role::findOrFail($role->id)->inRole('record_view');
             $sale = Sale::findOrFail($request['sale_id']);
 
+            // the date chosen in the payment form (today when none is given)
+            $payment_date = Carbon::now();
+            if (!empty($request['date'])) {
+                try {
+                    $payment_date = Carbon::parse($request['date']);
+                } catch (\Exception $e) {
+                    $payment_date = Carbon::now();
+                }
+            }
+
             // Check If User Has Permission view All Records
             if (!$view_records) {
                 // Check If User->id === sale->id
@@ -224,7 +234,7 @@ class PaymentSalesController extends BaseController
                         $PaymentSale            = new PaymentSale();
                         $PaymentSale->sale_id   = $sale->id;
                         $PaymentSale->Ref       = app('App\Http\Controllers\PaymentSalesController')->getNumberOrder();
-                        $PaymentSale->date      = Carbon::now();
+                        $PaymentSale->date      = $payment_date;
                         $PaymentSale->Reglement = $request['Reglement'];
                         $PaymentSale->montant   = $request['montant'];
                         $PaymentSale->change    = $request['change'];
@@ -248,7 +258,7 @@ class PaymentSalesController extends BaseController
                         PaymentSale::create([
                             'sale_id'   => $sale->id,
                             'Ref'       => app('App\Http\Controllers\PaymentSalesController')->getNumberOrder(),
-                            'date'      => Carbon::now(),
+                            'date'      => $payment_date,
                             'Reglement' => $request['Reglement'],
                             'montant'   => $request['montant'],
                             'change'    => $request['change'],

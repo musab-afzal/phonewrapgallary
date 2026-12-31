@@ -53,6 +53,11 @@
               <i class="i-Close-Window text-25 text-danger"></i>
             </a>
           </span>
+          <div v-else-if="props.column.field == 'status'">
+            <span v-if="props.row.status == 'approved'" class="badge badge-outline-success">Approved</span>
+            <span v-else-if="props.row.status == 'rejected'" class="badge badge-outline-danger">Rejected</span>
+            <span v-else class="badge badge-outline-warning">Pending</span>
+          </div>
         </template>
       </vue-good-table>
     </b-card>

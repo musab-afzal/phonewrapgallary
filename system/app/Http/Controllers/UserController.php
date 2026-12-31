@@ -80,6 +80,8 @@ class UserController extends BaseController
     public function GetUserAuth(Request $request)
     {
         $helpers = new helpers();
+        // a user made in People > Users has no shop records yet: create them on the first sign-in
+        \App\utils\AccountDefaults::ensure(Auth::user());
         $setting = Setting::first();
         $user['avatar'] = Auth::user()->avatar;
         $user['username'] = Auth::user()->username;
@@ -172,7 +174,10 @@ class UserController extends BaseController
             if(!$User->is_all_warehouses){
                 $User->assignedWarehouses()->sync($request['assigned_to']);
             }
-    
+
+            // every user is a shop of its own: give the new one its settings, warehouse and walk-in customer
+            \App\utils\AccountDefaults::ensure($User);
+
         }, 10);
 
         return response()->json(['success' => true]);

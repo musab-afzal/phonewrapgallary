@@ -144,7 +144,7 @@
                       <td><span v-if="detail.code">{{detail.code}} ({{detail.name}})</span><span v-else>{{detail.name}}</span>
                         <p v-show="detail.is_imei && detail.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail.imei_number}}</p>
                       </td>
-                      <td>{{currentUser.currency}} {{formatNumber(detail.Net_price,3)}}</td>
+                      <td>{{currentUser.currency}} {{formatNumber(detail.Net_price, 2)}}</td>
                       <td>{{formatNumber(detail.quantity,2)}} {{detail.unit_sale}}</td>
                       <td>{{currentUser.currency}} {{formatNumber(detail.price,2)}}</td>
                       <td>{{currentUser.currency}} {{formatNumber(detail.DiscountNet,2)}}</td>
@@ -161,16 +161,16 @@
                   <tr v-if="Number(sale.TaxNet) > 0">
                     <td>{{$t('OrderTax')}}</td>
                     <td>
-                      <span>{{currentUser.currency}} {{sale.TaxNet.toFixed(2)}} ({{formatNumber(sale.tax_rate,2)}} %)</span>
+                      <span>{{currentUser.currency}} {{Number(sale.TaxNet || 0).toFixed(2)}} ({{formatNumber(sale.tax_rate,2)}} %)</span>
                     </td>
                   </tr>
                   <tr v-if="Number(sale.discount) > 0">
                     <td>{{$t('Discount')}}</td>
-                    <td>{{currentUser.currency}} {{sale.discount.toFixed(2)}}</td>
+                    <td>{{currentUser.currency}} {{Number(sale.discount || 0).toFixed(2)}}</td>
                   </tr>
                   <tr v-if="Number(sale.shipping) > 0">
                     <td>{{$t('Shipping')}}</td>
-                    <td>{{currentUser.currency}} {{sale.shipping.toFixed(2)}}</td>
+                    <td>{{currentUser.currency}} {{Number(sale.shipping || 0).toFixed(2)}}</td>
                   </tr>
                   <tr>
                     <td>
