@@ -242,6 +242,7 @@ class ProductPurchaseListController extends BaseController
                 $join->on('product_variants.product_id', '=', 'products.id')
                     ->whereNull('product_variants.deleted_at');
             })
+            ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
             ->whereNull('products.deleted_at')
             ->where('products.is_active', 1)
             ->where(function ($query) use ($contains) {
@@ -257,6 +258,7 @@ class ProductPurchaseListController extends BaseController
                 'product_variants.id as product_variant_id',
                 'product_variants.name as variant_name',
                 'product_variants.code as variant_code',
+                'categories.name as category_name',
             ])
             ->orderByRaw(
                 "CASE
@@ -283,6 +285,7 @@ class ProductPurchaseListController extends BaseController
                     'base_name' => $product->name,
                     'variant_name' => $product->variant_name,
                     'code' => $product->variant_code ?: $product->code,
+                    'category' => $product->category_name ?: '',
                 ];
             }),
         ]);

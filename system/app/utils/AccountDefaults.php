@@ -18,10 +18,8 @@ use Illuminate\Support\Facades\DB;
  * Every login in this system is its own shop: settings, warehouses, customers, products
  * and sales belong to that one user (see Models\Concerns\BelongsToTenant).
  *
- * A user who signs up on the register page gets the starting records from
- * Auth\RegisterController. A user made in People > Users got none of them, and the
- * application answered "Server Error" as soon as that user signed in.
- * ensure() gives such a user the same starting records, once.
+ * A user made in People > Users starts without any of these records, and the application
+ * answered "Server Error" as soon as that user signed in. ensure() creates them, once.
  */
 class AccountDefaults
 {

@@ -124,6 +124,7 @@
 
 <script>
 import NProgress from "nprogress";
+import { defaultWarehouse } from "../../../../utils/shopDefaults";
 
 export default {
   metaInfo: {
@@ -206,6 +207,15 @@ export default {
         });
     },
 
+    //------ start with the default warehouse, so nobody has to choose it
+    selectDefaultWarehouse() {
+      defaultWarehouse().then(id => {
+        if (id && !this.expense.warehouse_id) {
+          this.expense.warehouse_id = id;
+        }
+      });
+    },
+
     //---------------------------------------Get Expense Elements ------------------------------\\
     GetElements() {
       axios
@@ -213,6 +223,7 @@ export default {
         .then(response => {
           this.expense_Category = response.data.Expenses_category;
           this.warehouses = response.data.warehouses;
+          this.selectDefaultWarehouse();
           this.isLoading = false;
         })
         .catch(response => {

@@ -271,69 +271,6 @@
                   </validation-provider>
                 </b-col>
 
-                <!-- Unit Product -->
-                <b-col md="6" class="mb-2" v-if="product.type != 'is_service'">
-                  <validation-provider name="Unit Product" :rules="{ required: true}">
-                    <b-form-group
-                      slot-scope="{ valid, errors }"
-                      :label="$t('UnitProduct') + ' ' + '*'"
-                    >
-                      <v-select
-                        :class="{'is-invalid': !!errors.length}"
-                        :state="errors[0] ? false : (valid ? true : null)"
-                        v-model="product.unit_id"
-                        class="required"
-                        required
-                        @input="Selected_Unit"
-                        :placeholder="$t('Choose_Unit_Product')"
-                        :reduce="label => label.value"
-                        :options="units.map(units => ({label: units.name, value: units.id}))"
-                      />
-                      <b-form-invalid-feedback>{{ errors[0] }}</b-form-invalid-feedback>
-                    </b-form-group>
-                  </validation-provider>
-                </b-col>
-
-                <!-- Unit Sale -->
-                <b-col md="6" class="mb-2" v-if="product.type != 'is_service'">
-                  <validation-provider name="Unit Sale" :rules="{ required: true}">
-                    <b-form-group
-                      slot-scope="{ valid, errors }"
-                      :label="$t('UnitSale') + ' ' + '*'"
-                    >
-                      <v-select
-                        :class="{'is-invalid': !!errors.length}"
-                        :state="errors[0] ? false : (valid ? true : null)"
-                        v-model="product.unit_sale_id"
-                        :placeholder="$t('Choose_Unit_Sale')"
-                        :reduce="label => label.value"
-                        :options="units_sub.map(units_sub => ({label: units_sub.name, value: units_sub.id}))"
-                      />
-                      <b-form-invalid-feedback>{{ errors[0] }}</b-form-invalid-feedback>
-                    </b-form-group>
-                  </validation-provider>
-                </b-col>
-
-                <!-- Unit Purchase -->
-                <b-col md="6" class="mb-2" v-if="product.type != 'is_service'">
-                  <validation-provider name="Unit Purchase" :rules="{ required: true}">
-                    <b-form-group
-                      slot-scope="{ valid, errors }"
-                      :label="$t('UnitPurchase') + ' ' + '*'"
-                    >
-                      <v-select
-                        :class="{'is-invalid': !!errors.length}"
-                        :state="errors[0] ? false : (valid ? true : null)"
-                        v-model="product.unit_purchase_id"
-                        :placeholder="$t('Choose_Unit_Purchase')"
-                        :reduce="label => label.value"
-                        :options="units_sub.map(units_sub => ({label: units_sub.name, value: units_sub.id}))"
-                      />
-                      <b-form-invalid-feedback>{{ errors[0] }}</b-form-invalid-feedback>
-                    </b-form-group>
-                  </validation-provider>
-                </b-col>
-
                 <!-- Stock Alert -->
                 <b-col md="6" class="mb-2" v-if="product.type != 'is_service'">
                   <validation-provider
@@ -518,8 +455,6 @@ export default {
       data: new FormData(),
       categories: [],
       Subcategories: [],
-      units: [],
-      units_sub: [],
       brands: [],
       roles: {},
       variants: [],
@@ -534,9 +469,6 @@ export default {
         category_id: "",
         TaxNet: "",
         tax_method: "1",
-        unit_id: "",
-        unit_sale_id: "",
-        unit_purchase_id: "",
         stock_alert: "",
         image: "",
         note: "",
@@ -665,8 +597,6 @@ export default {
           this.images = response.data.product.images;
           this.categories = response.data.categories;
           this.brands = response.data.brands;
-          this.units = response.data.units;
-          this.units_sub = response.data.units_sub;
           this.Subcategories = response.data.Subcategories;
 
           this.isLoading = false;
@@ -676,21 +606,6 @@ export default {
             this.isLoading = false;
           }, 500);
         });
-    },
-
-    //---------------------- Get Sub Units with Unit id ------------------------------\\
-    Get_Units_SubBase(value) {
-      axios
-        .get("get_sub_units_by_base?id=" + value)
-        .then(({ data }) => (this.units_sub = data));
-    },
-
-    //---------------------- Event Select Unit Product ------------------------------\\
-    Selected_Unit(value) {
-      this.units_sub = [];
-      this.product.unit_sale_id = "";
-      this.product.unit_purchase_id = "";
-      this.Get_Units_SubBase(value);
     },
 
     //------------------------------ Update Product ------------------------------\\

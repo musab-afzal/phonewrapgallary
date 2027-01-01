@@ -354,6 +354,7 @@
 </template>
 <script>
 import { mapGetters } from "vuex";
+import { defaultWarehouse } from "../../../utils/shopDefaults";
 
 import ECharts from "vue-echarts/components/ECharts.vue";
 
@@ -852,6 +853,7 @@ export default {
   },
   async mounted() {
     this.GetMonth();
+    this.warehouse_id = await defaultWarehouse();
     await this.all_dashboard_data();
   }
 };

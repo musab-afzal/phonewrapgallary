@@ -71,6 +71,7 @@
 
 <script>
 import NProgress from "nprogress";
+import { defaultWarehouse } from "../../../../utils/shopDefaults";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 
@@ -263,7 +264,10 @@ export default {
   //----------------------------- Created function------------------- \\
 
   created: function() {
-    this.Get_Stock_Report(1);
+    defaultWarehouse().then(id => {
+      this.warehouse_id = id;
+      this.Get_Stock_Report(1);
+    });
   }
 };
 </script>

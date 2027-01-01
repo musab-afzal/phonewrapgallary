@@ -52,6 +52,7 @@ Options -Indexes
     AddType text/css .css
     AddType text/x-component .htc
     AddType application/x-javascript .js
+    AddType application/wasm .wasm
     AddType application/javascript .js2
     AddType text/javascript .js3
     AddType text/x-js .js4

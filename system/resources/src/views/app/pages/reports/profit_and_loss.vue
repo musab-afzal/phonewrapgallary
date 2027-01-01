@@ -300,6 +300,7 @@
 
 <script>
 import NProgress from "nprogress";
+import { defaultWarehouse } from "../../../../utils/shopDefaults";
 import { mapActions, mapGetters } from "vuex";
 import DateRangePicker from 'vue2-daterange-picker'
 //you need to import the CSS manually
@@ -429,7 +430,10 @@ export default {
   //-----------------------------Autoload function-------------------\\
 
   created: function() {
-    this.ProfitAndLoss();
+    defaultWarehouse().then(id => {
+      this.warehouse_id = id;
+      this.ProfitAndLoss();
+    });
   }
 };
 </script>

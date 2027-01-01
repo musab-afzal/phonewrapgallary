@@ -177,8 +177,9 @@ Route::group(['middleware' => ['auth', 'Is_Active']], function () {
 
     });
 
+    // there is no sign-up: logins are made by the owner in People > Users
     Auth::routes([
-        'register' => true,
+        'register' => false,
     ]);
 
 

@@ -19,6 +19,7 @@ class CatalogDefaults
     public static function unit()
     {
         $unit = Unit::where('deleted_at', '=', null)
+            ->whereNull('base_unit')
             ->where(function ($query) {
                 $query->whereIn('ShortName', ['pc', 'pcs', 'PC', 'Pcs'])
                     ->orWhereIn('name', ['Piece', 'Pieces', 'piece']);
@@ -37,22 +38,6 @@ class CatalogDefaults
         }
 
         return $unit;
-    }
-
-    /** Find a unit by its name or short name (case-insensitive). */
-    public static function findUnit($name)
-    {
-        $name = trim((string) $name);
-        if ($name === '') {
-            return null;
-        }
-
-        return Unit::where('deleted_at', '=', null)
-            ->where(function ($query) use ($name) {
-                $query->where('ShortName', $name)->orWhere('name', $name);
-            })
-            ->orderBy('id')
-            ->first();
     }
 
     /** Find a category by name, or create it. Empty name gives the "General" category. */

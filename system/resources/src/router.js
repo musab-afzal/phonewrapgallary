@@ -161,6 +161,14 @@ const routes = [
                             )
                     },
                     {
+                        path: "import",
+                        name: "import_products",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "import_products" */ "./views/app/pages/products/Import_Products"
+                            )
+                    },
+                    {
                         path: "edit/:id",
                         name: "edit_product",
                         component: () =>

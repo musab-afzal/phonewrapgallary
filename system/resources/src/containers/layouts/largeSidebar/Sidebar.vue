@@ -325,6 +325,15 @@
           </li>
           <li
             class="nav-item"
+            v-if="currentUserPermissions && (currentUserPermissions.includes('products_add') || currentUserPermissions.includes('product_import'))"
+          >
+            <router-link tag="a" class to="/app/products/import">
+              <i class="nav-icon i-Upload"></i>
+              <span class="item-name">{{$t('Bulk_Upload_Products')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
             v-if="currentUserPermissions && currentUserPermissions.includes('products_view')"
           >
             <router-link tag="a" class to="/app/products/list">

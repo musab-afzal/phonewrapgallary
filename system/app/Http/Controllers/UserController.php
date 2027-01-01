@@ -90,6 +90,8 @@ class UserController extends BaseController
         $user['default_language'] = $setting->default_language;
         $user['footer'] = $setting->footer;
         $user['developed_by'] = $setting->developed_by === 'Musab' ? 'Musab Afzal' : $setting->developed_by;
+        // every page starts with this warehouse selected
+        $user['default_warehouse'] = \App\utils\ShopDefaults::warehouseId() ?: '';
         $permissions = Auth::user()->roles()->first()->permissions->pluck('name');
         $products_alerts = product_warehouse::join('products', 'product_warehouse.product_id', '=', 'products.id')
             ->whereRaw('qte <= stock_alert')

@@ -68,7 +68,17 @@
                 </div>
                 </b-col>
                 
-                <!-- Details product  -->
+                <!-- all products of the warehouse -->
+                <b-col md="12" class="mb-4">
+                  <product-pick-list
+                    :products="products"
+                    :taken="details.map(detail => detail.code)"
+                    :loading="productsLoading"
+                    @pick="SearchProduct"
+                  />
+                </b-col>
+
+                <!-- the products that will be changed -->
                 <b-col md="12">
                   <div class="table-responsive">
                     <table class="table table-hover">
@@ -96,7 +106,10 @@
                         >
                           <td>{{detail.detail_id}}</td>
                           <td>{{detail.code}}</td>
-                          <td>{{detail.name}}</td>
+                          <td>
+                            {{detail.name}}
+                            <small v-if="detail.category" class="d-block text-muted">{{detail.category}}</small>
+                          </td>
                           <td>
                             <span
                               class="badge badge-outline-warning"
@@ -185,7 +198,10 @@
 <script>
 import NProgress from "nprogress";
 
+import ProductPickList from "../../../../components/ProductPickList.vue";
+
 export default {
+  components: { ProductPickList },
   metaInfo: {
     title: "Edit Adjustment"
   },
@@ -199,6 +215,7 @@ export default {
       SubmitProcessing:false,
       warehouses: [],
       products: [],
+      productsLoading: false,
       details: [],
       adjustment: {
         id: "",
@@ -206,18 +223,6 @@ export default {
         warehouse_id: "",
         date: ""
       },
-      product: {
-        id: "",
-        code: "",
-        current: "",
-        quantity: 1,
-        name: "",
-        product_id: "",
-        detail_id: "",
-        product_variant_id: "",
-        del: "",
-        unit: ""
-      }
     };
   },
 
@@ -272,29 +277,22 @@ export default {
 
     //---------------------- Event Get Value Search ------------------------------\\
     getResultValue(result) {
-      return result.code + " " + "(" + result.name + ")";
+      return result.code + " (" + result.name + ")" + (result.category ? " - " + result.category : "");
     },
 
     //---------------- Submit Search Product-----------------\\
     SearchProduct(result) {
-      this.product = {};
-      if (
-        this.details.length > 0 &&
-        this.details.some(detail => detail.code === result.code)
-      ) {
+      if (this.details.some(detail => detail.code === result.code)) {
         this.makeToast("warning", this.$t("AlreadyAdd"), this.$t("Warning"));
       } else {
-        this.product.code = result.code;
-        this.product.current = result.qte;
-        if (result.qte < 1) {
-          this.product.quantity = result.qte;
-        } else {
-          this.product.quantity = 1;
-        }
-        this.product.product_variant_id = result.product_variant_id;
-        this.Get_Product_Details(result.id, result.product_variant_id);
+        // every click works on its own object, so quick clicks cannot mix up two products
+        this.Get_Product_Details(result.id, result.product_variant_id, {
+          code: result.code,
+          current: result.qte,
+          quantity: 1,
+          product_variant_id: result.product_variant_id
+        });
       }
-
       this.search_input= '';
       this.$refs.product_autocomplete.value = "";
       this.product_filter = [];
@@ -335,25 +333,36 @@ export default {
       // Start the progress bar.
         NProgress.start();
         NProgress.set(0.1);
+      this.products = [];
+      if (!id) {
+        NProgress.done();
+        return;
+      }
+      this.productsLoading = true;
       axios
         .get("get_Products_by_warehouse/" + id + "?stock=" + 0 + "&product_service=" + 0)
-         .then(response => {
+        .then(response => {
+          // ignore the answer for a warehouse that is no longer selected
+          if (id === this.adjustment.warehouse_id) {
             this.products = response.data;
-             NProgress.done();
-
-            })
-          .catch(error => {
-          });
+          }
+        })
+        .catch(error => {
+        })
+        .finally(() => {
+          this.productsLoading = false;
+          NProgress.done();
+        });
     },
 
     //----------------------------------------- Add Product To list -------------------------\\
-    add_product() {
-      if (this.details.length > 0) {
-        this.detail_order_id();
-      } else if (this.details.length === 0) {
-        this.product.detail_id = 1;
+    add_product(product) {
+      // the same product can be clicked again while its details are still loading
+      if (this.details.some(detail => detail.code === product.code)) {
+        return;
       }
-      this.details.push(this.product);
+      product.detail_id = this.details.reduce((last, detail) => Math.max(last, detail.detail_id), 0) + 1;
+      this.details.push(product);
     },
 
     //-----------------------------------Verified QTY ------------------------------\\
@@ -506,13 +515,6 @@ export default {
       }
     },
 
-    //-------------------------------- detail order id -------------------------\\
-    detail_order_id() {
-      this.product.detail_id = 0;
-      var len = this.details.length;
-      this.product.detail_id = this.details[len - 1].detail_id + 1;
-    },
-
     //---------------------- Event Select Warehouse ------------------------------\\
     Selected_Warehouse(value) {
       this.search_input= '';
@@ -522,15 +524,16 @@ export default {
 
     //---------------------------------Get Product Details ------------------------\\
 
-    Get_Product_Details(product_id, variant_id) {
+    Get_Product_Details(product_id, variant_id, product) {
       axios.get("/show_product_data/" + product_id +"/"+ variant_id).then(response => {
-        this.product.del = 0;
-        this.product.id = 0;
-        this.product.product_id = response.data.id;
-        this.product.name = response.data.name;
-        this.product.type = "add";
-        this.product.unit = response.data.unit;
-        this.add_product();
+        product.del = 0;
+        product.id = 0;
+        product.product_id = response.data.id;
+        product.name = response.data.name;
+        product.category = response.data.category;
+        product.type = "add";
+        product.unit = response.data.unit;
+        this.add_product(product);
       });
     },
 

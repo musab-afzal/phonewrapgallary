@@ -176,11 +176,8 @@
                   <b-row class="pos-sale-meta">
                     <!-- Customer -->
                     <b-col lg="12" md="12" sm="12">
-                      <validation-provider name="Customer" :rules="{ required: true}">
-                        <b-input-group slot-scope="{ valid, errors }" class="input-customer">
+                        <b-input-group class="input-customer">
                           <v-select
-                            :class="{'is-invalid': !!errors.length}"
-                            :state="errors[0] ? false : (valid ? true : null)"
                             v-model="sale.client_id"
                             @input="onClientSelected"
                             :reduce="label => label.value"
@@ -196,7 +193,6 @@
                             </b-button>
                           </b-input-group-append>
                         </b-input-group>
-                      </validation-provider>
                     </b-col>
 
                     <!-- warehouse -->
@@ -243,6 +239,7 @@
                                   <span v-else class="pos-item-code">{{detail.code}}</span>
                                   <br>
                                   <span class="badge pos-item-name" :class="detail.is_custom ? 'badge-info' : 'badge-success'">{{detail.name}}</span>
+                                  <small v-if="detail.category" class="text-muted pos-item-category">{{detail.category}}</small>
                                   <i v-if="detail.is_custom"
                                     @click="Edit_Custom_Item(detail)" class="i-Edit text-success cursor-pointer"></i>
                                   <i v-else-if="currentUserPermissions && currentUserPermissions.includes('edit_product_sale')" 
@@ -590,11 +587,10 @@
                     <button
                       type="button"
                       class="btn btn-primary camera-scan-btn"
-                      :disabled="cameraScannerStarting || isProcessingScan"
                       @click="openCameraScanner"
                     >
                       <i class="fa fa-camera mr-1"></i>
-                      Scan with Camera
+                      {{$t('Scan_With_Camera')}}
                     </button>
                     <button
                       type="button"
@@ -640,6 +636,7 @@
                     >
                       <div class="w-40 w-sm-100 item-title pos-product-name">{{product.name}}</div>
                       <p class="text-muted text-small w-15 w-sm-100 mb-2 pos-product-code">{{product.code}}</p>
+                      <p v-if="product.category" class="text-muted text-small w-15 w-sm-100 mb-2 pos-product-category">{{product.category}}</p>
 
                       <span
                         class="badge badge-primary w-15 w-sm-100 mb-2 pos-product-price"
@@ -1256,53 +1253,13 @@
             </b-form>
           </b-modal>
         </validation-observer>
-        <div v-if="cameraScannerOpen" class="camera-scanner-overlay">
-          <div class="camera-scanner-header">
-            <div>
-              <h3>Scan Product Barcode</h3>
-              <p>EAN-13, EAN-8, UPC, Code 128, Code 39, ITF and QR are supported.</p>
-            </div>
-            <button type="button" class="btn btn-light" @click="closeCameraScanner">
-              Close
-            </button>
-          </div>
-
-          <div class="barcode-camera-reader">
-            <video ref="barcodeCameraVideo" autoplay muted playsinline></video>
-            <div class="camera-scanner-frame"></div>
-          </div>
-
-          <p class="scanner-help">{{cameraScannerStatus || 'Place the barcode inside the frame'}}</p>
-          <p v-if="cameraScannerSuccess" class="scanner-help text-success">{{cameraScannerSuccess}}</p>
-          <p v-if="cameraScannerError" class="scanner-help text-danger">{{cameraScannerError}}</p>
-
-          <div class="camera-scanner-actions">
-            <button
-              v-if="cameraScannerPaused"
-              type="button"
-              class="btn btn-success"
-              @click="scanAnotherProduct"
-            >
-              Scan Another
-            </button>
-            <button
-              v-if="cameraTorchSupported"
-              type="button"
-              class="btn btn-outline-light"
-              @click="toggleCameraTorch"
-            >
-              {{cameraTorchOn ? 'Flashlight Off' : 'Flashlight'}}
-            </button>
-            <button
-              v-if="cameraDevices.length > 1"
-              type="button"
-              class="btn btn-outline-light"
-              @click="switchCamera"
-            >
-              Switch Camera
-            </button>
-          </div>
-        </div>
+        <camera-scanner
+          v-if="scanning"
+          :is-known="isKnownBarcode"
+          :on-scan="addScannedProduct"
+          :busy="!load_product"
+          @close="scanning = false"
+        />
       </b-row>
     </div>
   </div>
@@ -1316,7 +1273,8 @@ import VueBarcode from "vue-barcode";
 import FlagIcon from "vue-flag-icon";
 import Util from "./../../../utils";
 import { loadStripe } from "@stripe/stripe-js";
-import { BarcodeFormat, BrowserCodeReader, BrowserMultiFormatReader } from "@zxing/browser";
+import CameraScanner from "./../../../components/CameraScanner.vue";
+import { barcodeForms, findByBarcode } from "./../../../utils/barcode";
 import PosInvoice from "./../../../components/PosInvoice.vue";
 import { printInvoice } from "./../../../utils/printDocument";
 export default {
@@ -1324,6 +1282,7 @@ export default {
     vueEasyPrint,
     barcode: VueBarcode,
     FlagIcon,
+    "camera-scanner": CameraScanner,
     "pos-invoice": PosInvoice
   },
   metaInfo: {
@@ -1362,23 +1321,10 @@ export default {
       card_id:'',
       is_new_credit_card: false,
       submit_showing_credit_card: false,
-      cameraScannerOpen: false,
-      cameraScannerStarting: false,
-      cameraScannerPaused: false,
-      cameraScannerStatus: "",
-      cameraScannerSuccess: "",
-      cameraScannerError: "",
-      cameraControls: null,
-      cameraReader: null,
-      cameraDevices: [],
-      selectedCameraDeviceId: null,
-      cameraTorchSupported: false,
-      cameraTorchOn: false,
-      isProcessingScan: false,
-      lastScannedBarcode: "",
-      lastScanTime: 0,
+      scanning: false,
 
       client_name:'',
+      default_client: { id: "", name: "" },
       payment: {
         amount: "",
         received_amount: "",
@@ -1564,303 +1510,60 @@ export default {
       this.search();
     },
 
-    cameraScannerFormats() {
-      return [
-        BarcodeFormat.EAN_13,
-        BarcodeFormat.EAN_8,
-        BarcodeFormat.UPC_A,
-        BarcodeFormat.UPC_E,
-        BarcodeFormat.CODE_128,
-        BarcodeFormat.CODE_39,
-        BarcodeFormat.ITF,
-        BarcodeFormat.QR_CODE,
-      ];
-    },
-
-    async openCameraScanner() {
+    //------------------------------ Scan with the camera ------------------------------\\
+    openCameraScanner() {
       if (!this.sale.warehouse_id) {
         this.makeToast("warning", this.$t("SelectWarehouse"), this.$t("Warning"));
         return;
       }
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        this.cameraScannerOpen = true;
-        this.cameraScannerError = "This browser does not support camera barcode scanning.";
-        return;
-      }
-
-      if (!window.isSecureContext && !["localhost", "127.0.0.1", "::1"].includes(window.location.hostname)) {
-        this.cameraScannerOpen = true;
-        this.cameraScannerError = "Camera scanning requires HTTPS on live domains or localhost during development.";
-        return;
-      }
-
-      this.cameraScannerOpen = true;
-      this.cameraScannerPaused = false;
-      this.cameraScannerSuccess = "";
-      this.cameraScannerError = "";
-      this.cameraScannerStatus = "Starting camera scanner...";
-
-      await this.$nextTick();
-      await this.startCameraScanner();
-    },
-
-    async startCameraScanner() {
-      await this.stopCameraScanner(false);
-
-      this.cameraScannerStarting = true;
-      this.cameraScannerPaused = false;
-      this.cameraScannerSuccess = "";
-      this.cameraScannerError = "";
-      this.cameraScannerStatus = "Requesting camera permission...";
-      this.isProcessingScan = false;
-
-      try {
-        this.cameraReader = new BrowserMultiFormatReader(undefined, {
-          delayBetweenScanAttempts: 250,
-          delayBetweenScanSuccess: 1000,
+      // Phones only allow later beeps after a sound was started by a tap.
+      this.audio.muted = true;
+      Promise.resolve(this.audio.play())
+        .then(() => this.audio.pause())
+        .catch(() => {})
+        .then(() => {
+          this.audio.currentTime = 0;
+          this.audio.muted = false;
         });
-        this.cameraReader.possibleFormats = this.cameraScannerFormats();
-
-        const video = this.$refs.barcodeCameraVideo;
-        const onDecode = async (result) => {
-          if (result) {
-            await this.onBarcodeDetected(result.getText());
-          }
-        };
-
-        if (this.selectedCameraDeviceId) {
-          this.cameraControls = await this.cameraReader.decodeFromVideoDevice(
-            this.selectedCameraDeviceId,
-            video,
-            onDecode
-          );
-        } else {
-          this.cameraControls = await this.cameraReader.decodeFromConstraints(
-            {
-              audio: false,
-              video: {
-                facingMode: { ideal: "environment" },
-                width: { ideal: 1280 },
-                height: { ideal: 720 },
-              },
-            },
-            video,
-            onDecode
-          );
-        }
-
-        this.cameraDevices = await BrowserMultiFormatReader.listVideoInputDevices().catch(() => []);
-        if (!this.selectedCameraDeviceId && this.cameraDevices.length > 0) {
-          const rearCamera = this.cameraDevices.find(device => /back|rear|environment/i.test(device.label));
-          this.selectedCameraDeviceId = (rearCamera || this.cameraDevices[0]).deviceId;
-        }
-
-        this.cameraTorchSupported = !!(this.cameraControls && this.cameraControls.switchTorch);
-        this.cameraScannerStatus = "Place the barcode inside the frame";
-      } catch (error) {
-        this.cameraScannerError = this.cameraErrorMessage(error);
-        await this.stopCameraScanner(false);
-      } finally {
-        this.cameraScannerStarting = false;
-      }
+      this.scanning = true;
     },
 
-    async onBarcodeDetected(decodedText) {
-      const barcode = String(decodedText || "").trim();
-      const now = Date.now();
-
-      if (!barcode || this.isProcessingScan) {
-        return;
-      }
-
-      if (barcode === this.lastScannedBarcode && now - this.lastScanTime < 2000) {
-        return;
-      }
-
-      this.isProcessingScan = true;
-      this.lastScannedBarcode = barcode;
-      this.lastScanTime = now;
-      this.cameraScannerStatus = `Detected ${barcode}. Adding product...`;
-      this.cameraScannerError = "";
-      this.cameraScannerSuccess = "";
-
-      const result = this.processBarcode(barcode, "camera");
-
-      if (result.ok) {
-        if (navigator.vibrate) {
-          navigator.vibrate(120);
-        }
-
-        await this.stopCameraScanner(false);
-        this.cameraScannerPaused = true;
-        this.cameraScannerSuccess = result.message;
-        this.cameraScannerStatus = "Product added successfully.";
-        return;
-      }
-
-      this.cameraScannerError = result.message;
-      setTimeout(() => {
-        this.isProcessingScan = false;
-        this.cameraScannerStatus = "Place the barcode inside the frame";
-      }, 1400);
+    isKnownBarcode({ text, format }) {
+      return !!findByBarcode(this.products_pos, text, format);
     },
 
-    processBarcode(barcode, source = "manual") {
-      if (!this.sale.warehouse_id) {
-        const message = this.$t("SelectWarehouse");
-        this.makeToast("warning", message, this.$t("Warning"));
-        return { ok: false, message };
-      }
+    cartQuantity(code) {
+      const line = this.details.find(detail => detail.code === code);
+      return line ? line.quantity : 0;
+    },
 
-      if (!this.load_product) {
-        const message = this.$t("Please_wait_until_the_product_is_loaded");
-        this.makeToast("warning", message, this.$t("Warning"));
-        return { ok: false, message };
-      }
-
-      const product = this.findProductByBarcode(barcode);
+    async addScannedProduct({ text, format }) {
+      const product = findByBarcode(this.products_pos, text, format) || (await this.findOnServer(text, format));
+      const barcode = text.length > 40 ? text.slice(0, 40) + "..." : text;
       if (!product) {
-        const message = `No product found for barcode: ${barcode}`;
-        this.makeToast("warning", message, this.$t("Warning"));
-        return { ok: false, message };
+        return { ok: false, message: this.$t("Scan_Not_Found", { barcode }) };
+      }
+      if (product.product_type !== "is_service" && product.qte_sale <= 0) {
+        return { ok: false, message: this.$t("Scan_Out_Of_Stock", { name: product.name }) };
       }
 
-      this.Check_Product_Exist(product, product.id);
-      return {
-        ok: true,
-        message: source === "camera" ? `Camera scan added ${product.name}.` : `${product.name} added to cart.`,
-      };
+      const before = this.cartQuantity(product.code);
+      await this.Check_Product_Exist(product, product.id);
+      const quantity = this.cartQuantity(product.code);
+      return quantity > before
+        ? { ok: true, message: this.$t("Scan_Added", { name: product.name, quantity }) }
+        : { ok: false, message: product.name + ": " + this.$t("LowStock") };
     },
 
-    findProductByBarcode(barcode) {
-      const query = String(barcode || "").trim();
-      const loweredQuery = query.toLowerCase();
-
-      if (!query) {
-        return null;
-      }
-
-      const exactMatch = this.products_pos.find(product => {
-        return String(product.code || "") === query || String(product.barcode || "") === query;
+    // Products that are out of stock, or were added after this page was opened, are not in the list.
+    async findOnServer(text, format) {
+      const forms = barcodeForms(text, format);
+      const search = forms.reduce((shortest, form) => (form.length < shortest.length ? form : shortest));
+      const response = await axios.get("get_Products_by_warehouse/" + this.sale.warehouse_id, {
+        params: { stock: 0, product_service: 0, is_sale: 1, limit: 20, search }
       });
-
-      if (exactMatch) {
-        return exactMatch;
-      }
-
-      const matches = this.products_pos.filter(product => {
-        return (
-          String(product.code || "").toLowerCase() === loweredQuery ||
-          String(product.barcode || "").includes(query)
-        );
-      });
-
-      return matches.length === 1 ? matches[0] : null;
+      return findByBarcode(response.data, text, format);
     },
-
-    async scanAnotherProduct() {
-      this.cameraScannerPaused = false;
-      this.cameraScannerSuccess = "";
-      this.cameraScannerError = "";
-      await this.startCameraScanner();
-    },
-
-    async closeCameraScanner() {
-      await this.stopCameraScanner(true);
-    },
-
-    async stopCameraScanner(closeOverlay = true) {
-      try {
-        if (this.cameraTorchOn && this.cameraControls && this.cameraControls.switchTorch) {
-          await this.cameraControls.switchTorch(false);
-        }
-      } catch (error) {
-        // Torch support varies by browser.
-      }
-
-      try {
-        if (this.cameraControls) {
-          this.cameraControls.stop();
-        }
-      } catch (error) {
-        // Scanner may already be stopped.
-      }
-
-      const video = this.$refs.barcodeCameraVideo;
-      if (video && video.srcObject) {
-        video.srcObject.getTracks().forEach(track => track.stop());
-        video.srcObject = null;
-      }
-
-      try {
-        BrowserCodeReader.releaseAllStreams();
-      } catch (error) {
-        // Stream cleanup is best-effort.
-      }
-
-      this.cameraControls = null;
-      this.cameraReader = null;
-      this.cameraTorchOn = false;
-      this.cameraTorchSupported = false;
-      this.cameraScannerStarting = false;
-      this.isProcessingScan = false;
-
-      if (closeOverlay) {
-        this.cameraScannerOpen = false;
-        this.cameraScannerPaused = false;
-        this.cameraScannerStatus = "";
-        this.cameraScannerSuccess = "";
-        this.cameraScannerError = "";
-      }
-    },
-
-    async switchCamera() {
-      if (this.cameraDevices.length < 2) {
-        return;
-      }
-
-      const currentIndex = Math.max(
-        0,
-        this.cameraDevices.findIndex(device => device.deviceId === this.selectedCameraDeviceId)
-      );
-      this.selectedCameraDeviceId = this.cameraDevices[(currentIndex + 1) % this.cameraDevices.length].deviceId;
-      await this.startCameraScanner();
-    },
-
-    async toggleCameraTorch() {
-      if (!this.cameraControls || !this.cameraControls.switchTorch) {
-        return;
-      }
-
-      this.cameraTorchOn = !this.cameraTorchOn;
-      await this.cameraControls.switchTorch(this.cameraTorchOn);
-    },
-
-    cameraErrorMessage(error) {
-      if (!window.isSecureContext && !["localhost", "127.0.0.1", "::1"].includes(window.location.hostname)) {
-        return "Camera scanning requires HTTPS on live domains or localhost during development.";
-      }
-
-      switch (error && error.name) {
-        case "NotAllowedError":
-        case "SecurityError":
-          return "Camera permission was denied. Please allow camera access in your browser settings.";
-        case "NotFoundError":
-        case "DevicesNotFoundError":
-          return "No camera was found on this device.";
-        case "NotReadableError":
-        case "TrackStartError":
-          return "The camera is already being used by another application.";
-        case "OverconstrainedError":
-        case "ConstraintNotSatisfiedError":
-          return "The requested camera is unavailable. Try switching cameras.";
-        default:
-          return "Unable to start barcode scanner.";
-      }
-    },
-
-
 
     async Selected_PaymentMethod(value) {
       if (value === 'credit card') {
@@ -2005,13 +1708,7 @@ export default {
       this.$refs.create_pos.validate().then(success => {
         if (!success) {
           NProgress.done();
-          if (this.sale.client_id == "" || this.sale.client_id === null) {
-            this.makeToast(
-              "danger",
-              this.$t("Choose_Customer"),
-              this.$t("Failed")
-            );
-          } else if (
+          if (
             this.sale.warehouse_id == "" ||
             this.sale.warehouse_id === null
           ) {
@@ -2175,9 +1872,18 @@ export default {
     },
 
     onClientSelected(selectedClient) {
-      this.client_name = '';
       const client = this.clients.find(client => client.id === selectedClient);
+      if (!client) {
+        this.$nextTick(this.selectDefaultClient);
+        return;
+      }
       this.client_name = client.name;
+    },
+
+    // Walk-in customer, so a sale never waits for a customer to be chosen.
+    selectDefaultClient() {
+      this.sale.client_id = this.default_client.id;
+      this.client_name = this.default_client.name;
     },
 
     //------------------------------------ Get Products By Warehouse -------------------------\\
@@ -2210,6 +1916,7 @@ export default {
           this.load_product = true;
         }, 300);
         if(this.product.is_imei){
+          this.scanning = false;
           this.Modal_Updat_Detail(this.product);
         }
       }
@@ -2588,13 +2295,14 @@ export default {
     },
     //---------------------------------Get Product Details ------------------------\\
     Get_Product_Details(product_id, variant_id) {
-       axios.get("/show_product_data/" + product_id +"/"+ variant_id).then(response => {
+       return axios.get("/show_product_data/" + product_id +"/"+ variant_id).then(response => {
         this.product.discount           = 0;
         this.product.DiscountNet        = 0;
         this.product.discount_Method    = "2";
         this.product.product_id         = response.data.id;
         this.product.product_type       = response.data.product_type;
         this.product.name               = response.data.name;
+        this.product.category           = response.data.category;
         this.product.Net_price          = response.data.Net_price;
         this.product.Total_price        = response.data.Total_price;
         this.product.Unit_price         = response.data.Unit_price;
@@ -2613,6 +2321,10 @@ export default {
         this.CaclulTotal();
         // Complete the animation of theprogress bar.
         NProgress.done();
+      }).catch(() => {
+        NProgress.done();
+        this.load_product = true;
+        this.makeToast("danger", this.$t("InvalidData"), this.$t("Failed"));
       });
     },
     //----------- Calcul Total
@@ -2801,12 +2513,16 @@ export default {
       this.total = 0;
       this.category_id = "";
       this.brand_id = "";
-      this.client_name = "";
+      this.selectDefaultClient();
       this.getProducts(1);
+      if (this.sale.warehouse_id) {
+        // Stock changed with the sale.
+        this.Get_Products_By_Warehouse(this.sale.warehouse_id);
+      }
     },
     //------------------------- get Result Value Search Product
     getResultValue(result) {
-      return result.code + " " + "(" + result.name + ")";
+      return result.code + " (" + result.name + ")" + (result.category ? " - " + result.category : "");
     },
     //------------------------- Submit Search Product
     SearchProduct(result) {
@@ -2906,11 +2622,12 @@ export default {
               this.product.quantity = 1;
             }
           }
-          this.Get_Product_Details(id, product.product_variant_id);
+          const added = this.Get_Product_Details(id, product.product_variant_id);
           NProgress.done();
           this.search_input= '';
           this.$refs.product_autocomplete.value = "";
           this.product_filter = [];
+          return added;
 
         }else{
             this.makeToast(
@@ -2986,8 +2703,11 @@ export default {
           this.categories = response.data.categories;
           this.brands = response.data.brands;
           this.sale.warehouse_id = response.data.defaultWarehouse;
-          this.sale.client_id = response.data.defaultClient;
-          this.client_name = response.data.default_client_name;
+          this.default_client = {
+            id: response.data.defaultClient,
+            name: response.data.default_client_name
+          };
+          this.selectDefaultClient();
           this.getProducts();
           if (response.data.defaultWarehouse != "") {
             this.Get_Products_By_Warehouse(response.data.defaultWarehouse);
@@ -3007,7 +2727,6 @@ export default {
     if (this.timer) {
       clearTimeout(this.timer);
     }
-    this.stopCameraScanner(true);
   },
   created() {
     this.GetElementsPos();
@@ -3049,76 +2768,6 @@ export default {
 .camera-scan-btn {
   min-height: 44px;
   white-space: nowrap;
-}
-
-.camera-scanner-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: flex;
-  flex-direction: column;
-  background: rgba(0, 0, 0, 0.92);
-}
-
-.camera-scanner-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px;
-  color: #fff;
-}
-
-.camera-scanner-header h3 {
-  margin: 0;
-  color: #fff;
-}
-
-.camera-scanner-header p {
-  margin: 4px 0 0;
-  color: #d9d9e3;
-}
-
-.barcode-camera-reader {
-  position: relative;
-  width: min(100%, 640px);
-  margin: auto;
-  padding: 16px;
-}
-
-.barcode-camera-reader video {
-  width: 100%;
-  max-height: 70vh;
-  border-radius: 16px;
-  background: #000;
-  object-fit: cover;
-}
-
-.camera-scanner-frame {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(280px, 80vw);
-  height: 140px;
-  pointer-events: none;
-  border: 3px solid #8b5cf6;
-  border-radius: 12px;
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.2);
-  transform: translate(-50%, -50%);
-}
-
-.scanner-help {
-  padding: 0 16px 12px;
-  color: #fff;
-  text-align: center;
-}
-
-.camera-scanner-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  padding: 0 16px 20px;
 }
 
 @media (max-width: 767px) {

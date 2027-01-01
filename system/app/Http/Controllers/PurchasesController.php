@@ -916,17 +916,7 @@ class PurchasesController extends BaseController
               $warehouses = Warehouse::where('deleted_at', '=', null)->whereIn('id', $warehouses_id)->get(['id', 'name']);
           } 
 
-        $settings = Setting::where('deleted_at', '=', null)->first();
-        $defaultWarehouse = '';
-        if ($settings && $settings->warehouse_id) {
-            $default_warehouse_query = Warehouse::where('id', $settings->warehouse_id)->where('deleted_at', '=', null);
-            if (!$user_auth->is_all_warehouses) {
-                $default_warehouse_query->whereIn('id', $warehouses->pluck('id')->toArray());
-            }
-            if ($default_warehouse_query->exists()) {
-                $defaultWarehouse = $settings->warehouse_id;
-            }
-        }
+        $defaultWarehouse = \App\utils\ShopDefaults::warehouseId() ?: '';
 
         $suppliers = Provider::where('deleted_at', '=', null)->get(['id', 'name']);
 

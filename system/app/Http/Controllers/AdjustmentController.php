@@ -580,7 +580,7 @@ class AdjustmentController extends BaseController
         $this->authorizeForUser($request->user('api'), 'update', Adjustment::class);
         $role = Auth::user()->roles()->first();
         $view_records = Role::findOrFail($role->id)->inRole('record_view');
-        $Adjustment_data = Adjustment::with('details.product')
+        $Adjustment_data = Adjustment::with('details.product.category')
             ->where('deleted_at', '=', null)
             ->findOrFail($id);
         $details = array();
@@ -627,7 +627,7 @@ class AdjustmentController extends BaseController
                 $data['name'] = '['.$productsVariants->name . ']' . $detail['product']['name'];
                 $data['current'] = $item_product ? $item_product->qte : 0;
                 $data['type'] = $detail->type;
-                $data['unit'] = $detail['product']['unit']->ShortName;
+                $data['unit'] = $detail['product']['unit'] ? $detail['product']['unit']->ShortName : '';
                 $item_product ?$data['del'] = 0:$data['del'] = 1;
 
 
@@ -647,10 +647,11 @@ class AdjustmentController extends BaseController
                     $data['name'] = $detail['product']['name'];
                     $data['current'] = $item_product ? $item_product->qte : 0;
                     $data['type'] = $detail->type;
-                    $data['unit'] = $detail['product']['unit']->ShortName;
+                    $data['unit'] = $detail['product']['unit'] ? $detail['product']['unit']->ShortName : '';
                     $item_product ?$data['del'] = 0:$data['del'] = 1;
             }
 
+            $data['category'] = $detail['product']['category'] ? $detail['product']['category']->name : '';
             $details[] = $data;
         }
 

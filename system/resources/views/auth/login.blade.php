@@ -7,15 +7,6 @@
     <meta name="viewport" content="width=device-width,initial-scale=1.0" />
     <link rel=icon href=/images/favicon.ico>
     <link rel="stylesheet" href="/css/master.css">
-    <style>
-      .auth-register-link {
-        position: fixed;
-        right: 24px;
-        bottom: 24px;
-        z-index: 10;
-      }
-    </style>
-
     <title>Stocky | Ultimate Inventory With POS</title>
   </head>
 
@@ -39,12 +30,6 @@
     <div id="login">
         <login-component></login-component>
       </div>
-      <div class="auth-register-link">
-        <a href="/register" class="text-muted">
-          <u>Sign Up</u>
-        </a>
-      </div>
-
       <script src="/js/login.min.js?v={{ @filemtime(public_path('js/login.min.js')) ?: '4.0.6' }}"></script>
   </body>
 </html>

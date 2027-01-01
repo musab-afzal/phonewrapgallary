@@ -67,7 +67,7 @@
                   <ul v-if="suggestionsFocused && suggestions.length" class="ppl-suggestions">
                     <li v-for="suggestion in suggestions" :key="suggestion.id + '-' + (suggestion.product_variant_id || 0)" @mousedown.prevent="selectSuggestion(suggestion)">
                       <strong>{{ suggestion.name }}</strong>
-                      <small>{{ suggestion.code }}</small>
+                      <small>{{ suggestion.code }}<template v-if="suggestion.category"> - {{ suggestion.category }}</template></small>
                     </li>
                   </ul>
                 </div>
@@ -368,6 +368,7 @@ export default {
     },
     selectSuggestion(suggestion) {
       this.productForm.product_name = suggestion.name;
+      this.productForm.category_name = suggestion.category || this.productForm.category_name;
       this.suggestions = [];
       this.suggestionsFocused = false;
     },

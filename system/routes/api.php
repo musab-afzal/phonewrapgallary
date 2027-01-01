@@ -270,6 +270,7 @@ Route::middleware(['auth:api', 'Is_Active'])->group(function () {
     Route::resource('products', 'ProductsController');
     Route::post('products/import/csv', 'ProductsController@import_products');
     Route::post('products/import/file', 'ProductsController@import_products');
+    Route::get('products/import/warehouses', 'ProductsController@import_warehouses');
     Route::get('purchase_product_picker', 'ProductsController@purchase_picker');
     Route::get('get_Products_by_warehouse/{id}', 'ProductsController@Products_by_Warehouse');
     Route::get('get_product_detail/{id}', 'ProductsController@Get_Products_Details');

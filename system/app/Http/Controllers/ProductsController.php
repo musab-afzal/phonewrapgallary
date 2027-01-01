@@ -11,6 +11,7 @@ use App\Models\product_warehouse;
 use App\Models\Unit;
 use App\Models\Warehouse;
 use App\utils\helpers;
+use App\utils\ShopDefaults;
 use Carbon\Carbon;
 use DB;
 use Illuminate\Support\Facades\Validator;
@@ -55,6 +56,7 @@ class ProductsController extends BaseController
 
         $item['id'] = $product_warehouse->product_id;
         $item['product_type'] = $product_warehouse['product']->type;
+        $item['category'] = $product_warehouse['product']['category'] ? $product_warehouse['product']['category']->name : '';
         $item['Type_barcode'] = $product_warehouse['product']->Type_barcode;
 
         if ($product_warehouse['product']['unitSale']) {
@@ -85,6 +87,15 @@ class ProductsController extends BaseController
         }
 
         return $item;
+    }
+
+    /** Every product is bought, stocked and sold in pieces. */
+    private function countInPieces(Product $product)
+    {
+        $unit_id = \App\utils\CatalogDefaults::unit()->id;
+        $product->unit_id = $unit_id;
+        $product->unit_sale_id = $unit_id;
+        $product->unit_purchase_id = $unit_id;
     }
 
     private function warehouseProductItem($product_warehouse)
@@ -325,7 +336,6 @@ class ProductsController extends BaseController
                 'category_id'  => 'required',
                 'type'         => 'required',
                 'tax_method'   => 'required',
-                'unit_id'      => Rule::requiredIf($request->type != 'is_service'),
                 'cost'         => Rule::requiredIf($request->type == 'is_single'),
                 'price'        => Rule::requiredIf($request->type != 'is_variant'),
             ];
@@ -487,9 +497,7 @@ class ProductsController extends BaseController
                     $Product->price = $request['price'];
                     $Product->cost  = $request['cost'];
 
-                    $Product->unit_id = $request['unit_id'];
-                    $Product->unit_sale_id = $request['unit_sale_id'] ? $request['unit_sale_id'] : $request['unit_id'];
-                    $Product->unit_purchase_id = $request['unit_purchase_id'] ? $request['unit_purchase_id'] : $request['unit_id'];
+                    $this->countInPieces($Product);
 
 
                     $Product->stock_alert = $request['stock_alert'] ? $request['stock_alert'] : 0;
@@ -502,9 +510,7 @@ class ProductsController extends BaseController
                     $Product->price = 0;
                     $Product->cost  = 0;
 
-                    $Product->unit_id = $request['unit_id'];
-                    $Product->unit_sale_id = $request['unit_sale_id'] ? $request['unit_sale_id'] : $request['unit_id'];
-                    $Product->unit_purchase_id = $request['unit_purchase_id'] ? $request['unit_purchase_id'] : $request['unit_id'];
+                    $this->countInPieces($Product);
 
                     $Product->stock_alert = $request['stock_alert'] ? $request['stock_alert'] : 0;
 
@@ -637,7 +643,6 @@ class ProductsController extends BaseController
                 'category_id' => 'required',
                 'tax_method'  => 'required',
                 'type'        => 'required',
-                'unit_id'     => Rule::requiredIf($request->type != 'is_service'),
                 'cost'        => Rule::requiredIf($request->type == 'is_single'),
                 'price'       => Rule::requiredIf($request->type != 'is_variant'),
             ];
@@ -810,9 +815,10 @@ class ProductsController extends BaseController
                     $Product->price = $request['price'];
                     $Product->cost  = $request['cost'];
 
-                    $Product->unit_id = $request['unit_id'];
-                    $Product->unit_sale_id = $request['unit_sale_id'] ? $request['unit_sale_id'] : $request['unit_id'];
-                    $Product->unit_purchase_id = $request['unit_purchase_id'] ? $request['unit_purchase_id'] : $request['unit_id'];
+                    // stock is already counted in the unit the product has, so that one stays
+                    if (!$Product->unit_id) {
+                        $this->countInPieces($Product);
+                    }
 
 
                     $Product->stock_alert = $request['stock_alert'] ? $request['stock_alert'] : 0;
@@ -826,9 +832,10 @@ class ProductsController extends BaseController
                     $Product->price = 0;
                     $Product->cost  = 0;
 
-                    $Product->unit_id = $request['unit_id'];
-                    $Product->unit_sale_id = $request['unit_sale_id'] ? $request['unit_sale_id'] : $request['unit_id'];
-                    $Product->unit_purchase_id = $request['unit_purchase_id'] ? $request['unit_purchase_id'] : $request['unit_id'];
+                    // stock is already counted in the unit the product has, so that one stays
+                    if (!$Product->unit_id) {
+                        $this->countInPieces($Product);
+                    }
 
                     $Product->stock_alert = $request['stock_alert'] ? $request['stock_alert'] : 0;
                     $Product->is_variant = 1;
@@ -1804,7 +1811,7 @@ class ProductsController extends BaseController
             $search = trim((string) $request->input('search', ''));
 
             $query = $this->productWarehouseQuery()
-                ->with(['product.unitSale', 'productVariant'])
+                ->with(['product.unitSale', 'product.category', 'productVariant'])
                 ->where('warehouse_id', $warehouse_id)
                 ->where('deleted_at', '=', null)
                 ->where('manage_stock', true)
@@ -1990,22 +1997,36 @@ class ProductsController extends BaseController
 
     }
 
+
+    // open to everybody who may add products, and to roles with the separate import permission
+    private function authorizeImport(Request $request)
+    {
+        $granted = $request->user('api')->roles()->first()->permissions()->whereIn('name', ['products_add', 'product_import']);
+        abort_unless($granted->exists(), 403);
+    }
+
+    public function import_warehouses(Request $request)
+    {
+        $this->authorizeImport($request);
+
+        return response()->json([
+            'warehouses' => Warehouse::where('deleted_at', null)->get(['id', 'name']),
+            'default_warehouse' => ShopDefaults::warehouseId(),
+        ]);
+    }
+
     // import Products (Excel .xlsx / .xls or .csv)
     //
     // - Only the "name" column is required. Column titles are matched loosely
     //   ("Product Name", "Sale Price", "SKU"... are all understood).
     // - A missing code is generated. A missing category goes to "General".
-    // - A missing unit gets the default unit (Piece), which is created if the shop has none.
+    // - Every product is counted in pieces; a "unit" column is ignored.
     // - A code that already exists updates that product instead of failing
     //   (unless update_existing = 0, then the row is skipped).
     // - Optional "stock" column: opening quantity for NEW products in the chosen warehouse.
     public function import_products(Request $request)
     {
-        // same permission that shows the "Import products" button
-        $import_permission = \App\Models\Permission::where('name', 'product_import')->first();
-        if (!$import_permission || !$request->user('api')->hasRole($import_permission->roles)) {
-            abort(403);
-        }
+        $this->authorizeImport($request);
 
         $file_upload = $request->file('products');
         if (!$file_upload || !$file_upload->isValid()) {
@@ -2037,7 +2058,6 @@ class ProductsController extends BaseController
             'code' => ['code', 'sku', 'barcode', 'productcode', 'itemcode'],
             'category' => ['category', 'categoryname', 'cat'],
             'brand' => ['brand', 'brandname', 'company'],
-            'unit' => ['unit', 'unitname', 'uom'],
             'cost' => ['cost', 'costprice', 'purchaseprice', 'buyingprice', 'buyprice'],
             'price' => ['price', 'saleprice', 'sellingprice', 'retailprice', 'sellprice', 'rate'],
             'stock_alert' => ['stockalert', 'alert', 'alertquantity', 'minstock', 'reorderlevel'],
@@ -2087,14 +2107,13 @@ class ProductsController extends BaseController
         $updated = 0;
         $skipped = 0;
         $errors = [];
-        $units = [];
         $categories = [];
         $brands = [];
 
         try {
             \DB::transaction(function () use (
                 $rows, $cell, $number, $userId, $update_existing, $warehouses, $stock_warehouse,
-                &$created, &$updated, &$skipped, &$errors, &$units, &$categories, &$brands
+                &$created, &$updated, &$skipped, &$errors, &$categories, &$brands
             ) {
                 foreach ($rows as $index => $row) {
                     $line = $index + 2; // row number as seen in Excel
@@ -2169,28 +2188,6 @@ class ProductsController extends BaseController
                         $brand_id = $brands[$brand_key];
                     }
 
-                    // unit: the one named in the file, otherwise the default unit
-                    $unit_name = $cell($row, 'unit');
-                    $unit_key = strtolower($unit_name);
-                    if (!isset($units[$unit_key])) {
-                        if ($unit_name === '' || in_array($unit_key, ['pc', 'pcs', 'piece', 'pieces'])) {
-                            $unit = \App\utils\CatalogDefaults::unit();
-                        } else {
-                            $unit = \App\utils\CatalogDefaults::findUnit($unit_name);
-                            if (!$unit) {
-                                $unit = Unit::create([
-                                    'name' => $unit_name,
-                                    'ShortName' => $unit_name,
-                                    'base_unit' => null,
-                                    'operator' => '*',
-                                    'operator_value' => 1,
-                                ]);
-                            }
-                        }
-                        $units[$unit_key] = $unit->id;
-                    }
-                    $unit_id = $units[$unit_key];
-
                     if ($existing) {
                         // ---- update the product that already has this code
                         if ($name !== '') {
@@ -2217,9 +2214,7 @@ class ProductsController extends BaseController
                         // a product that was saved without a unit gets one now;
                         // an existing unit is left alone because stock is counted in it
                         if (!$existing->unit_id && $existing->type != 'is_service') {
-                            $existing->unit_id = $unit_id;
-                            $existing->unit_sale_id = $unit_id;
-                            $existing->unit_purchase_id = $unit_id;
+                            $this->countInPieces($existing);
                         }
                         $existing->save();
                         $Product = $existing;
@@ -2239,9 +2234,7 @@ class ProductsController extends BaseController
                         $Product->TaxNet = 0;
                         $Product->tax_method = 1;
                         $Product->note = $note;
-                        $Product->unit_id = $unit_id;
-                        $Product->unit_sale_id = $unit_id;
-                        $Product->unit_purchase_id = $unit_id;
+                        $this->countInPieces($Product);
                         $Product->stock_alert = $alert !== null ? $alert : 0;
                         $Product->is_variant = 0;
                         $Product->image = 'no-image.png';

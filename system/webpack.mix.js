@@ -26,6 +26,16 @@ mix.js('resources/src/main.js', 'public').js('resources/src/login.js', 'public')
             filename:'js/[name].min.js',
             chunkFilename: 'js/bundle/[name].[hash].js',
           },
+        module: {
+            rules: [
+                {
+                    // barcode reader of the camera scanner, served from our own site
+                    test: /\.wasm$/,
+                    type: 'asset/resource',
+                    generator: { filename: 'js/bundle/[name].[hash][ext]' },
+                },
+            ],
+        },
         plugins: [
             new MomentLocalesPlugin(),
             new CleanWebpackPlugin({

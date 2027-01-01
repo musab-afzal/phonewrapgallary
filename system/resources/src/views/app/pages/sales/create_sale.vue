@@ -640,6 +640,7 @@
 <script>
 import { mapActions, mapGetters } from "vuex";
 import NProgress from "nprogress";
+import { defaultWarehouse } from "../../../../utils/shopDefaults";
 import { loadStripe } from "@stripe/stripe-js";
 
 export default {
@@ -1122,7 +1123,7 @@ export default {
     //------------------------- get Result Value Search Product
 
     getResultValue(result) {
-      return result.code + " " + "(" + result.name + ")";
+      return result.code + " (" + result.name + ")" + (result.category ? " - " + result.category : "");
     },
 
     //------------------------- Submit Search Product
@@ -1524,6 +1525,16 @@ export default {
       });
     },
 
+    //------ start with the default warehouse, so nobody has to choose it
+    selectDefaultWarehouse() {
+      defaultWarehouse().then(id => {
+        if (id && !this.sale.warehouse_id) {
+          this.sale.warehouse_id = id;
+          this.Selected_Warehouse(id);
+        }
+      });
+    },
+
     //---------------------------------------Get Elements ------------------------------\\
     GetElements() {
       axios
@@ -1531,6 +1542,7 @@ export default {
         .then(response => {
           this.clients = response.data.clients;
           this.warehouses = response.data.warehouses;
+          this.selectDefaultWarehouse();
           this.stripe_key = response.data.stripe_key;
           this.isLoading = false;
         })

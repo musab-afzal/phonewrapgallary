@@ -700,7 +700,7 @@ export default {
     //-------------- get Result Value Search Product
 
     getResultValue(result) {
-      return result.code + " " + "(" + result.name + ")";
+      return result.code + " (" + result.name + ")" + (result.category ? " - " + result.category : "");
     },
 
     //-------------- Submit Search Product

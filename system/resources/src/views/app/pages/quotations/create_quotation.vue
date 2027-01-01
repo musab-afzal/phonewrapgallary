@@ -460,6 +460,7 @@
 <script>
 import { mapActions, mapGetters } from "vuex";
 import NProgress from "nprogress";
+import { defaultWarehouse } from "../../../../utils/shopDefaults";
 
 export default {
   metaInfo: {
@@ -745,7 +746,7 @@ export default {
     //------------- get Result Value Search Product ----------------------\\
 
     getResultValue(result) {
-      return result.code + " " + "(" + result.name + ")";
+      return result.code + " (" + result.name + ")" + (result.category ? " - " + result.category : "");
     },
 
     //------------- Submit Search Product ----------------------\\
@@ -1066,6 +1067,16 @@ export default {
       });
     },
 
+    //------ start with the default warehouse, so nobody has to choose it
+    selectDefaultWarehouse() {
+      defaultWarehouse().then(id => {
+        if (id && !this.quote.warehouse_id) {
+          this.quote.warehouse_id = id;
+          this.Selected_Warehouse(id);
+        }
+      });
+    },
+
     //--------------------------------------- Get Elements ------------------------------\\
     GetElements() {
       axios
@@ -1074,6 +1085,7 @@ export default {
           this.clients = response.data.clients;
           this.warehouses = response.data.warehouses;
           this.quotation_with_stock = response.data.quotation_with_stock;
+          this.selectDefaultWarehouse();
           this.isLoading = false;
         })
         .catch(response => {

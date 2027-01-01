@@ -19,6 +19,7 @@ use App\Models\Unit;
 use App\Models\SaleDetail;
 use App\Models\Warehouse;
 use App\utils\helpers;
+use App\utils\ShopDefaults;
 use Carbon\Carbon;
 use DB;
 use Illuminate\Http\Request;
@@ -34,6 +35,11 @@ class PosController extends BaseController
     {
         // dd($request->all());
         $this->authorizeForUser($request->user('api'), 'Sales_pos', Sale::class);
+
+        // no customer chosen: the sale goes to the walk-in customer
+        if (!$request->client_id) {
+            $request->merge(['client_id' => ShopDefaults::client()->id]);
+        }
 
         request()->validate([
             'client_id' => 'required',
@@ -292,7 +298,7 @@ class PosController extends BaseController
         $data = array();
 
         $product_warehouse_data = product_warehouse::where('warehouse_id', $request->warehouse_id)
-            ->with('product', 'product.unitSale')
+            ->with('product', 'product.unitSale', 'product.category')
             ->where('deleted_at', '=', null)
             ->whereHas('product', function ($query) {
                 $query->where('products.user_id', auth()->id());
@@ -364,6 +370,7 @@ class PosController extends BaseController
 
             }
             $item['id'] = $product_warehouse->product_id;
+            $item['category'] = $product_warehouse['product']['category'] ? $product_warehouse['product']['category']->name : '';
             $firstimage = explode(',', $product_warehouse['product']->image);
             $item['image'] = $firstimage[0];
 
@@ -418,55 +425,22 @@ class PosController extends BaseController
     public function GetELementPos(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'Sales_pos', Sale::class);
+        // resolved first: it creates the walk-in customer when the shop has none yet
+        $default_client = ShopDefaults::client();
+        $defaultClient = $default_client->id;
+        $default_client_name = $default_client->name;
         $clients = Client::where('deleted_at', '=', null)->get(['id', 'name']);
-        $settings = Setting::where('deleted_at', '=', null)->with('Client')->first();
 
-          //get warehouses assigned to user
-          $user_auth = auth()->user();
-          if($user_auth->is_all_warehouses){
-             $warehouses = Warehouse::where('deleted_at', '=', null)->get(['id', 'name']);
-
-             if ($settings->warehouse_id) {
-                if (Warehouse::where('id', $settings->warehouse_id)->where('deleted_at', '=', null)->first()) {
-                    $defaultWarehouse = $settings->warehouse_id;
-                } else {
-                    $defaultWarehouse = '';
-                }
-            } else {
-                $defaultWarehouse = '';
-            }
-
-          }else{
-             $warehouses_id = UserWarehouse::where('user_id', $user_auth->id)->pluck('warehouse_id')->toArray();
-             $warehouses = Warehouse::where('deleted_at', '=', null)->whereIn('id', $warehouses_id)->get(['id', 'name']);
-
-             if ($settings->warehouse_id) {
-                if (Warehouse::where('id', $settings->warehouse_id)->whereIn('id', $warehouses_id)->where('deleted_at', '=', null)->first()) {
-                    $defaultWarehouse = $settings->warehouse_id;
-                } else {
-                    $defaultWarehouse = '';
-                }
-            } else {
-                $defaultWarehouse = '';
-            }
-          }
-
-
-      
-        
-
-        if ($settings->client_id) {
-            if (Client::where('id', $settings->client_id)->where('deleted_at', '=', null)->first()) {
-                $defaultClient = $settings->client_id;
-                $default_client_name = $settings['Client']->name;
-            } else {
-                $defaultClient = '';
-                $default_client_name = '';
-            }
+        //get warehouses assigned to user
+        $user_auth = auth()->user();
+        if ($user_auth->is_all_warehouses) {
+            $warehouses = Warehouse::where('deleted_at', '=', null)->get(['id', 'name']);
         } else {
-            $defaultClient = '';
-            $default_client_name = '';
+            $warehouses_id = UserWarehouse::where('user_id', $user_auth->id)->pluck('warehouse_id')->toArray();
+            $warehouses = Warehouse::where('deleted_at', '=', null)->whereIn('id', $warehouses_id)->get(['id', 'name']);
         }
+        $defaultWarehouse = ShopDefaults::warehouseId() ?: '';
+
         $categories = Category::where('deleted_at', '=', null)->get(['id', 'name']);
         $brands = Brand::where('deleted_at', '=', null)->get();
         $stripe_key = config('app.STRIPE_KEY');

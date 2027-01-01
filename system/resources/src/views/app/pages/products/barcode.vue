@@ -45,6 +45,7 @@
                 <tr>
                   <th scope="col">{{$t('ProductName')}}</th>
                   <th scope="col">{{$t('CodeProduct')}}</th>
+                  <th scope="col">{{$t('Categorie')}}</th>
                   <th scope="col">{{$t('Barcode')}}</th>
                   <th scope="col">{{$t('Quantity')}}</th>
                   <th scope="col">{{$t('Action')}}</th>
@@ -52,15 +53,15 @@
               </thead>
               <tbody>
                 <tr v-if="!barcode.warehouse_id">
-                  <td colspan="5">{{$t('SelectWarehouse')}}</td>
+                  <td colspan="6">{{$t('SelectWarehouse')}}</td>
                 </tr>
                 <tr v-else-if="productsLoading">
-                  <td colspan="5" class="text-center">
+                  <td colspan="6" class="text-center">
                     <div class="spinner spinner-primary mr-3"></div>
                   </td>
                 </tr>
                 <tr v-else-if="products.length === 0">
-                  <td colspan="5">{{$t('NodataAvailable')}}</td>
+                  <td colspan="6">{{$t('NodataAvailable')}}</td>
                 </tr>
                 <template v-else>
                   <tr
@@ -70,6 +71,7 @@
                   >
                     <td>{{product_item.name}}</td>
                     <td>{{product_item.code}}</td>
+                    <td>{{product_item.category || '-'}}</td>
                     <td>{{product_item.barcode}}</td>
                     <td>{{product_item.qte}} {{product_item.unitSale}}</td>
                     <td>
@@ -230,6 +232,7 @@
 <script>
 import VueBarcode from "vue-barcode";
 import NProgress from "nprogress";
+import { defaultWarehouse } from "../../../../utils/shopDefaults";
 import { mapActions, mapGetters } from "vuex";
 
 export default {
@@ -485,12 +488,23 @@ export default {
       this.product.Net_price = "";
       this.Get_Products_By_Warehouse(value, 1);
     },
+    //------ start with the default warehouse, so nobody has to choose it
+    selectDefaultWarehouse() {
+      defaultWarehouse().then(id => {
+        if (id && !this.barcode.warehouse_id) {
+          this.barcode.warehouse_id = id;
+          this.Selected_Warehouse(id);
+        }
+      });
+    },
+
     //----------------------------------- GET Barcode Elements -------------------------\\
     Get_Elements: function() {
       axios
         .get("barcode_create_page")
         .then(response => {
           this.warehouses = response.data.warehouses;
+          this.selectDefaultWarehouse();
           this.isLoading = false;
         })
         .catch(response => {
@@ -519,6 +533,7 @@ export default {
       this.barcode.warehouse_id = "";
       this.search_input= '';
       this.product_filter = [];
+      this.selectDefaultWarehouse();
     }
   }, //end Methods
   //-----------------------------Created function-------------------

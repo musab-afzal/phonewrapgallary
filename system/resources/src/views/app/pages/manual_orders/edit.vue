@@ -99,7 +99,7 @@
                 @mousedown="addProduct(product)"
               >
                 <img :src="'/images/products/' + product.image" alt="" width="32" height="32">
-                <span class="mo-result-name">{{ product.name }} <small>({{ product.code }})</small></span>
+                <span class="mo-result-name">{{ product.name }} <small>({{ product.code }})<template v-if="product.category"> - {{ product.category }}</template></small></span>
                 <span class="mo-result-price">{{ currentUser.currency }} {{ formatNumber(product.Net_price) }}</span>
                 <span class="mo-result-stock">Stock: {{ formatNumber(product.qte_sale) }}</span>
               </li>
