@@ -146,23 +146,49 @@
               <v-select
                 v-model="paper_size"
                 :clearable="false"
-                @input="Selected_Paper_size"
                 :reduce="label => label.value"
                 :placeholder="$t('Paper_size')"
-                :options="
-                      [
-                        {label: '40 per sheet (a4) (1.799 * 1.003)', value: 'style40'},
-                        {label: '30 per sheet (2.625 * 1)', value: 'style30'},
-                        {label: '24 per sheet (a4) (2.48 * 1.334)', value: 'style24'},
-                        {label: '20 per sheet (4 * 1)', value: 'style20'},
-                        {label: '18 per sheet (a4) (2.5 * 1.835)', value: 'style18'},
-                        {label: '14 per sheet (4 * 1.33)', value: 'style14'},
-                        {label: '12 per sheet (a4) (2.5 * 2.834)', value: 'style12'},
-                        {label: '10 per sheet (4 * 2)', value: 'style10'},
-                      ]"
+                :options="paper_sizes"
               ></v-select>
             </b-form-group>
           </b-col>
+
+        <!-- What is printed on the label -->
+        <b-col md="12" class="mb-3">
+          <b-card :title="$t('Label_Options')">
+            <b-row>
+              <b-col md="6">
+                <b-form-group :label="$t('Shop_Name')" label-for="label_shop_name" :description="$t('Label_Shop_Name_Hint')">
+                  <b-form-input
+                    id="label_shop_name"
+                    v-model="shop_name"
+                    maxlength="60"
+                    :placeholder="$t('Shop_Name')"
+                  ></b-form-input>
+                </b-form-group>
+              </b-col>
+              <b-col md="6">
+                <label class="switch switch-primary d-block mb-3">
+                  {{$t('Label_Show_Product_Name')}}
+                  <input type="checkbox" v-model="label.show_name">
+                  <span class="slider"></span>
+                </label>
+                <label class="switch switch-primary d-block mb-3">
+                  {{$t('Label_Show_Price')}}
+                  <input type="checkbox" v-model="label.show_price">
+                  <span class="slider"></span>
+                </label>
+                <label class="switch switch-primary d-block mb-3">
+                  {{$t('Label_Show_Category')}}
+                  <input type="checkbox" v-model="label.show_category">
+                  <span class="slider"></span>
+                </label>
+                <small class="text-muted">{{$t('Label_Always_Printed')}}</small>
+              </b-col>
+            </b-row>
+          </b-card>
+        </b-col>
+
         <b-col md="12">
           <button @click="submit()" type="submit" class="btn btn-primary btn-sm m-1">
             <i class="i-Edit"></i>
@@ -182,63 +208,36 @@
             {{$t('print')}}
           </button>
         </b-col>
-      
-   
-            <b-col md="12">
-              <div class="barcode-row" v-if="ShowCard" id="print_barcode_label">
-                <div :class="class_type_page" v-for ="(k, i) in total_a4" :key="i">
-                  <div class="barcode-item" :class="class_sheet"  v-for="(sheet, index) in sheets" :key="index" >
-                    <div class="head_barcode text-left" style=" padding-left: 10px;font-weight: bold; ">
-                      <span class="barcode-name">{{product.name}}</span>
-                      <span class="barcode-price">{{currentUser.currency}} {{product.Net_price}}</span>
-                    </div>
-                    <barcode
-                      class="barcode"
-                      :format="product.Type_barcode"
-                      :value="product.barcode"
-                      textmargin="0"
-                      fontoptions="bold"
-                      fontSize= "15"
-                      height= "25"
-                      width= "1"
-                    ></barcode>
-                    </div>
-                </div>
-                <div :class="class_type_page"  v-if="rest > 0">
-                  <div class="barcode-item" :class="class_sheet"  v-for="(sheet, index) in rest" :key="index" >
-                    <div class="head_barcode text-left" style=" padding-left: 10px;font-weight: bold; ">
-                      <span class="barcode-name">{{product.name}}</span>
-                      <span class="barcode-price">{{currentUser.currency}} {{product.Net_price}}</span>
-                    </div>
-                    <barcode
-                      class="barcode"
-                      fontSize= "15"
-                      :format="product.Type_barcode"
-                      :value="product.barcode"
-                      textmargin="0"
-                      fontoptions="bold"
-                      height= "25"
-                      width= "1"
-                    ></barcode>
-                    </div>
+
+        <b-col md="12" v-if="ShowCard" class="overflow-auto">
+          <component :is="'style'">{{ label_css }}</component>
+          <div ref="labels">
+            <div class="label-page" v-for="(labels, page) in pages" :key="page">
+              <div class="label-grid">
+                <div class="label-item" v-for="item in labels" :key="item">
+                  <div class="label-line" v-if="shop_name">{{shop_name}}</div>
+                  <div class="label-name" v-if="label.show_name" :style="{'-webkit-line-clamp': name_lines}">{{product.name}}</div>
+                  <div class="label-line label-category" v-if="show_category">{{product.category}}</div>
+                  <div class="label-line" v-if="label.show_price">{{currentUser.currency}} {{product.Net_price}}</div>
+                  <div class="label-barcode" v-html="barcode_svg"></div>
+                  <div class="label-line">{{product.code}}</div>
                 </div>
               </div>
-            </b-col>
+            </div>
+          </div>
+        </b-col>
           </b-row>
           </div>
       
 </template>
 
 <script>
-import VueBarcode from "vue-barcode";
 import NProgress from "nprogress";
 import { defaultWarehouse } from "../../../../utils/shopDefaults";
-import { mapActions, mapGetters } from "vuex";
+import { PAPER_SIZES, barcodeSvg, labelCss, labelPages, nameLines } from "../../../../utils/labelSheet";
+import { mapGetters } from "vuex";
 
 export default {
-  components: {
-    barcode: VueBarcode
-  },
   data() {
     return {
       focused: false,
@@ -253,14 +252,19 @@ export default {
         warehouse_id: "",
         qte: 10
       },
-      count: "",
+      // labels in the preview
+      count: 0,
+      paper_sizes: PAPER_SIZES,
       // a paper size is always selected, so "Update" works straight away
-      paper_size:"style40",
-      sheets:40,
-      total_a4:0,
-      class_sheet:'style40',
-      class_type_page:'barcodea4',
-      rest:0,     
+      paper_size: PAPER_SIZES[0].value,
+      // what is printed on the label; remembered in this browser for the signed-in user
+      label: {
+        shop_name: null, // null: never typed here, so the name of the settings is used
+        show_name: true,
+        show_price: true,
+        show_category: false
+      },
+      default_shop_name: "",
       warehouses: [],
       submitStatus: null,
       products: [],
@@ -273,6 +277,7 @@ export default {
       product: {
         name: "",
         code: "",
+        category: "",
         Type_barcode: "",
         barcode:"",
         Net_price:"",
@@ -281,64 +286,78 @@ export default {
   },
 
   computed: {
-    ...mapGetters(["currentUser"])
+    ...mapGetters(["currentUser"]),
+    shop_name: {
+      get() {
+        return this.label.shop_name === null ? this.default_shop_name : this.label.shop_name;
+      },
+      set(name) {
+        this.label.shop_name = name;
+      }
+    },
+    paper() {
+      return this.paper_sizes.find(paper => paper.value === this.paper_size);
+    },
+    pages() {
+      return labelPages(this.count, this.paper);
+    },
+    show_category() {
+      return this.label.show_category && !!this.product.category;
+    },
+    name_lines() {
+      // the product code is always there
+      const others = [true, this.shop_name, this.show_category, this.label.show_price];
+      return nameLines(this.paper, others.filter(Boolean).length);
+    },
+    barcode_svg() {
+      return barcodeSvg(this.product.barcode, this.product.Type_barcode, this.paper);
+    },
+    label_css() {
+      return labelCss(this.paper);
+    },
+    label_options_key() {
+      return this.currentUser.username ? "label_options_" + this.currentUser.username : "";
+    }
+  },
+
+  watch: {
+    label_options_key: {
+      immediate: true,
+      handler: "loadLabelOptions"
+    },
+    label: {
+      deep: true,
+      handler: "saveLabelOptions"
+    }
   },
 
   methods: {
-    Per_Page(){
-      // labels per sheet and number of labels must be real numbers, or the sheet cannot be drawn
-      const perSheet = parseInt(this.sheets, 10) > 0 ? parseInt(this.sheets, 10) : 40;
-      const labels = Math.max(0, parseInt(this.barcode.qte, 10) || 0);
-      this.total_a4 = Math.floor(labels / perSheet);
-      this.rest = labels % perSheet;
-    },
- //---------------------- Event Selected_Paper_size------------------------------\\
-    Selected_Paper_size(value) {
-      if(value == 'style40'){
-        this.sheets = 40;
-        this.class_sheet = 'style40';
-        this.class_type_page = 'barcodea4';
-      }else if(value == 'style30'){
-        this.sheets = 30;
-        this.class_type_page = 'barcode_non_a4';
-        this.class_sheet = 'style30';
-      }else if(value == 'style24'){
-        this.sheets = 24;
-        this.class_sheet = 'style24';
-       this.class_type_page = 'barcodea4';
-      }else if(value == 'style20'){
-        this.sheets = 20;
-        this.class_sheet = 'style20';
-        this.class_type_page = 'barcode_non_a4';
-      }else if(value == 'style18'){
-        this.sheets =  18;
-        this.class_sheet = 'style18';
-        this.class_type_page = 'barcodea4';
-      }else if(value == 'style14'){
-        this.sheets = 14;
-        this.class_sheet = 'style14';
-        this.class_type_page = 'barcode_non_a4';
-      }else if(value == 'style12'){
-        this.sheets = 12;
-        this.class_sheet = 'style12';
-       this.class_type_page = 'barcodea4';
-      }else if(value == 'style10'){
-        this.sheets = 10;
-        this.class_sheet = 'style10';
-       this.class_type_page = 'barcode_non_a4';
+    //------ Label options, kept in the browser
+    loadLabelOptions() {
+      if (!this.label_options_key) return;
+      try {
+        Object.assign(this.label, JSON.parse(localStorage.getItem(this.label_options_key)));
+      } catch (e) {
+        // blocked or damaged browser storage: start with the normal options
       }
-     
-      this.Per_Page();
+    },
+    saveLabelOptions() {
+      if (!this.label_options_key) return;
+      try {
+        localStorage.setItem(this.label_options_key, JSON.stringify(this.label));
+      } catch (e) {
+        // the options still work, they are only not remembered
+      }
     },
     //------ Validate Form
     submit() {
       this.$refs.show_Barcode.validate().then(success => {
         if (!success) {
           return;
+        } else if (!this.product.code) {
+          this.makeToast("warning", this.$t("ChooseProduct"), this.$t("Warning"));
         } else {
-         
           this.showBarcode();
-          // this.Per_Page();
         }
       });
     },
@@ -388,6 +407,7 @@ export default {
         this.product.code = result.code;
         this.product.barcode = result.barcode;
         this.product.name = result.name;
+        this.product.category = result.category;
         this.product.Type_barcode = result.Type_barcode;
         this.product.Net_price = result.Net_price;
         this.ShowCard = false;
@@ -446,26 +466,33 @@ export default {
     },
     //-------------------------------------- Print Barcode -------------------------\\
     print_all_Barcode() {
-      var divContents = document.getElementById("print_barcode_label").innerHTML;
-      var a = window.open("", "", "height=500, width=500");
-      a.document.write(
-        '<link rel="stylesheet" href="/assets_setup/css/print_label.css"><html>'
-      );
-      a.document.write("<body >");
-      a.document.write(divContents);
-      a.document.write("</body></html>");
-      a.document.close();
+      if (!this.product.code) {
+        this.submit();
+        return;
+      }
+      // print the number of labels that is typed now, also when "Update" was not pressed
+      this.showBarcode();
+      if (!this.pages.length) return;
 
-      setTimeout(() => {
-         a.print();
-      }, 1000);
-
-      
+      const printWindow = window.open("", "", "height=700, width=900");
+      if (!printWindow) {
+        this.makeToast("warning", this.$t("Allow_Popups_To_Print"), this.$t("Warning"));
+        return;
+      }
+      this.$nextTick(() => {
+        printWindow.document.write(
+          `<!DOCTYPE html><html><head><title>${this.$t("Printbarcode")}</title><style>${this.label_css}</style></head>` +
+          `<body>${this.$refs.labels.innerHTML}</body></html>`
+        );
+        printWindow.document.close();
+        setTimeout(() => {
+          printWindow.focus();
+          printWindow.print();
+        }, 300);
+      });
     },
-   
     //-------------------------------------- Show Barcode -------------------------\\
     showBarcode() {
-      this.Per_Page();
       this.count = this.barcode.qte;
       this.ShowCard = true;
     },
@@ -483,6 +510,7 @@ export default {
       this.ShowCard = false;
       this.product.name = "";
       this.product.code = "";
+      this.product.category = "";
       this.product.barcode = "";
       this.product.Type_barcode = "";
       this.product.Net_price = "";
@@ -504,6 +532,7 @@ export default {
         .get("barcode_create_page")
         .then(response => {
           this.warehouses = response.data.warehouses;
+          this.default_shop_name = response.data.shop_name || "";
           this.selectDefaultWarehouse();
           this.isLoading = false;
         })
@@ -525,11 +554,11 @@ export default {
       };
       this.product.name = "";
       this.product.code = "";
+      this.product.category = "";
       this.product.barcode = "";
       this.product.Type_barcode = "";
       this.product.Net_price = "";
       this.barcode.qte = 10;
-      this.count = 10;
       this.barcode.warehouse_id = "";
       this.search_input= '';
       this.product_filter = [];

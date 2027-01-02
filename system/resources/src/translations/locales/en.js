@@ -1145,4 +1145,11 @@ export default {
     Scan_Camera_Busy: 'Another app is using the camera. Close it, then press Try again.',
     Scan_Camera_Failed: 'The camera could not be started. Press Try again.',
     Scan_Reader_Failed: 'The barcode reader could not be loaded. Check the internet connection, then press Try again.',
+    Label_Options: 'Label options',
+    Label_Shop_Name_Hint: 'Printed at the top of every label. Leave it empty to print labels without a shop name.',
+    Label_Show_Product_Name: 'Show product name',
+    Label_Show_Price: 'Show price',
+    Label_Show_Category: 'Show category',
+    Label_Always_Printed: 'The barcode and the product code are always printed.',
+    Allow_Popups_To_Print: 'The print window was blocked. Allow pop-ups for this site, then press Print again.',
 };

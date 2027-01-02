@@ -5,9 +5,11 @@ use App\Models\User;
 use App\Models\UserWarehouse;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\PosSetting;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\product_warehouse;
+use App\Models\Setting;
 use App\Models\Unit;
 use App\Models\Warehouse;
 use App\utils\helpers;
@@ -1848,10 +1850,15 @@ class ProductsController extends BaseController
             ];
         }
 
+        // shop name of the labels: the one of the invoice, otherwise the company name
+        $pos_setting = PosSetting::where('deleted_at', '=', null)->first();
+        $setting = Setting::where('deleted_at', '=', null)->first();
+
         return response()->json([
             'warehouses' => $warehouses,
             'products' => $products,
             'pagination' => $pagination,
+            'shop_name' => optional($pos_setting)->invoice_company_name ?: optional($setting)->CompanyName,
         ]);
 
     }
